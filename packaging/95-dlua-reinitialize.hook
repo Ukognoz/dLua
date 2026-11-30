@@ -18,4 +18,5 @@ Target = legcord-git
 Description = Requesting dLua script reinitialization after client updates...
 When = PostTransaction
 Depends = coreutils
+Depends = dlua
 Exec = /usr/lib/dlua/dlua-update-hook
