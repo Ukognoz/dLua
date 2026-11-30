@@ -1,6 +1,6 @@
 pkgbase = dlua
 	pkgdesc = Lua scripting workspace and opt-in theme loader for Discord
-	pkgver = 0.1.0
+	pkgver = 0.2.0
 	pkgrel = 1
 	url = https://github.com/Ukognoz/dLua
 	arch = any
@@ -21,9 +21,9 @@ pkgbase = dlua
 	optdepends = flatpak: launch a Flatpak Discord client
 	conflicts = dlua-git
 	options = !strip
-	source = dlua-0.1.0.tar.gz::https://github.com/Ukognoz/dLua/archive/refs/tags/v0.1.0.tar.gz
+	source = dlua-0.2.0.tar.gz::https://github.com/Ukognoz/dLua/archive/refs/tags/v0.2.0.tar.gz
 	source = https://registry.npmjs.org/fengari-web/-/fengari-web-0.1.4.tgz
-	sha256sums = 722bc28cf889cff5f211473bc5f3518889f37034998e30e96f4858cb537357e1
+	sha256sums = 5d7fc9e6ad2a3e36b31259e3f51c3b3c8e63d114c93e6cd000d8d099542b3452
 	sha256sums = ad9dc3038acf2e2ca0d25ceebcb1607aea4e21892b7bf2b529cf54426f205fdb
 
 pkgname = dlua
