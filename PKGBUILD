@@ -1,7 +1,7 @@
 # Maintainer: Ukognoz
 pkgname=dlua
 pkgver=0.1.0
-pkgrel=4
+pkgrel=5
 pkgdesc='Lua scripting workspace and opt-in theme loader for Discord'
 arch=('any')
 url='https://github.com/Ukognoz/dLua'
@@ -16,10 +16,10 @@ optdepends=('discord: Discord client'
 conflicts=('dlua-git')
 options=('!strip')
 _fengari_ver=0.1.4
-_commit=4e8678424a9130932012e3667ead95a734f2b15e
+_commit=ebf86c36b784f85175b27b9e3ba74273f8a7eee9
 source=("${pkgname}-${_commit}.tar.gz::${url}/archive/${_commit}.tar.gz"
         "https://registry.npmjs.org/fengari-web/-/fengari-web-${_fengari_ver}.tgz")
-sha256sums=('5b3e96671ad3d55d9461cd8ea4e4aaf61a18990bf17368acafda8f39811b7dab'
+sha256sums=('d7904726d527b08675b4ea54e58585d978ef092292404833f3e38d59c32dd039'
             'ad9dc3038acf2e2ca0d25ceebcb1607aea4e21892b7bf2b529cf54426f205fdb')
 
 check() {
@@ -43,11 +43,15 @@ package() {
   ln -s ../lib/dlua/dlua-gui "$pkgdir/usr/bin/dlua-gui"
   install -Dm644 marketplace.json "$pkgdir/usr/share/dlua/marketplace.json"
   install -Dm644 Nocturnev2.1.lua "$pkgdir/usr/share/dlua/Nocturnev2.1.lua"
+  for theme in Aurora Ember Paperlight; do
+    install -Dm644 "$theme.lua" "$pkgdir/usr/share/dlua/$theme.lua"
+  done
   install -Dm644 "$srcdir/package/dist/fengari-web.js" "$pkgdir/usr/share/dlua/fengari-web.js"
   install -Dm644 packaging/dlua-studio.desktop "$pkgdir/usr/share/applications/dlua-studio.desktop"
   install -Dm644 packaging/95-dlua-reinitialize.hook "$pkgdir/usr/share/libalpm/hooks/95-dlua-reinitialize.hook"
   install -Dm755 packaging/dlua-update-hook "$pkgdir/usr/lib/dlua/dlua-update-hook"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 disclaimer.md "$pkgdir/usr/share/doc/$pkgname/disclaimer.md"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 "$srcdir/package/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/fengari-web-LICENSE"
   install -Dm644 packaging/THIRD-PARTY-LICENSES "$pkgdir/usr/share/licenses/$pkgname/THIRD-PARTY-LICENSES"

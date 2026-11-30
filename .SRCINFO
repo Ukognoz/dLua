@@ -1,7 +1,7 @@
 pkgbase = dlua
 	pkgdesc = Lua scripting workspace and opt-in theme loader for Discord
 	pkgver = 0.1.0
-	pkgrel = 4
+	pkgrel = 5
 	url = https://github.com/Ukognoz/dLua
 	arch = any
 	license = AGPL-3.0-only
@@ -22,9 +22,9 @@ pkgbase = dlua
 	optdepends = xorg-xwayland: run X11 clients in a Wayland session
 	conflicts = dlua-git
 	options = !strip
-	source = dlua-4e8678424a9130932012e3667ead95a734f2b15e.tar.gz::https://github.com/Ukognoz/dLua/archive/4e8678424a9130932012e3667ead95a734f2b15e.tar.gz
+	source = dlua-ebf86c36b784f85175b27b9e3ba74273f8a7eee9.tar.gz::https://github.com/Ukognoz/dLua/archive/ebf86c36b784f85175b27b9e3ba74273f8a7eee9.tar.gz
 	source = https://registry.npmjs.org/fengari-web/-/fengari-web-0.1.4.tgz
-	sha256sums = 5b3e96671ad3d55d9461cd8ea4e4aaf61a18990bf17368acafda8f39811b7dab
+	sha256sums = d7904726d527b08675b4ea54e58585d978ef092292404833f3e38d59c32dd039
 	sha256sums = ad9dc3038acf2e2ca0d25ceebcb1607aea4e21892b7bf2b529cf54426f205fdb
 
 pkgname = dlua
