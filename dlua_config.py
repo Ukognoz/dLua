@@ -92,12 +92,50 @@ def set_preference(key: str, value) -> None:
         raise ValueError("Unsupported language")
     if key == "nocturne_accent" and value is not None:
         value = normalize_accent(value)
-    if key not in {"language", "nocturne_accent"}:
+    if key == "display_backend" and value not in {"auto", "wayland", "x11"}:
+        raise ValueError("Display backend must be auto, wayland or x11")
+    if key not in {"language", "nocturne_accent", "display_backend"}:
         raise ValueError("Unknown preference")
     with settings_lock():
         data = read_settings()
         data[key] = value
         atomic_write(CONFIG / "settings.json", (json.dumps(data, indent=2) + "\n").encode())
+
+
+def discord_display_flags(command: list[str]) -> list[str]:
+    """Select Electron's display backend without overriding custom launch flags."""
+    arguments = command[:command.index("--")] if "--" in command else command
+    if any(arg == "--ozone-platform" or arg.startswith("--ozone-platform=")
+           or arg == "--ozone-platform-hint" or arg.startswith("--ozone-platform-hint=")
+           for arg in arguments):
+        return []
+    choice = os.environ.get("DLUA_DISPLAY_BACKEND") or read_settings().get("display_backend", "auto")
+    if choice not in {"auto", "wayland", "x11"}:
+        raise ValueError("DLUA_DISPLAY_BACKEND: auto, wayland oder x11 verwenden.")
+    display = os.environ.get("DISPLAY")
+    wayland_name = os.environ.get("WAYLAND_DISPLAY")
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    wayland_available = False
+    if wayland_name:
+        path = Path(wayland_name)
+        if path.is_absolute():
+            wayland_available = path.is_socket()
+        elif runtime:
+            wayland_available = (Path(runtime) / path).is_socket()
+    if choice == "auto":
+        if os.environ.get("XDG_SESSION_TYPE", "").lower() == "x11" and display:
+            choice = "x11"
+        elif wayland_available:
+            choice = "wayland"
+        elif display:
+            choice = "x11"
+        else:
+            return []  # Let Electron handle nonstandard/inherited display setups.
+    elif choice == "wayland" and not wayland_available:
+        raise ValueError("Kein Wayland-Socket gefunden. Automatisch oder X11 auswählen.")
+    elif choice == "x11" and not display:
+        raise ValueError("DISPLAY fehlt. Für X11 ist ein X-Server bzw. XWayland erforderlich.")
+    return [f"--ozone-platform={choice}"]
 
 
 def normalize_accent(value: str) -> str:

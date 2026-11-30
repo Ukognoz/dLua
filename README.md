@@ -83,6 +83,35 @@ wird das Verhalten beim nächsten Start über dLua aktiv.
 
 ## dLua Studio
 
+### Wayland und X11
+
+Studio verwendet das native GTK4-Backend der Sitzung und funktioniert mit Wayland
+sowie X11 (einschließlich XWayland). Unter **Einstellungen → Discord-Anzeige**
+kann Discord unabhängig davon auf **Automatisch**, **Wayland** oder **X11 / XWayland**
+gestellt werden. Standard ist Automatisch: In einer X11-Sitzung wird X11 genutzt;
+sonst wird ein vorhandener Wayland-Socket bevorzugt. Ohne Wayland-Socket wird bei
+gesetztem `DISPLAY` auf X11 zurückgegriffen. Das ist eine Erkennung beim Start,
+kein automatischer Neustart bei einem späteren Grafikfehler.
+
+Manuelle Auswahl gilt nach vollständigem Beenden von Discord und erneutem Start
+über dLua. Fehlt der gewählte Displayserver, meldet dLua dies vor dem Beenden
+einer bestehenden Instanz. Zum einmaligen Überschreiben:
+
+```bash
+DLUA_DISPLAY_BACKEND=x11 dlua launch
+DLUA_DISPLAY_BACKEND=wayland dlua launch
+```
+
+Eigene `--ozone-platform`- oder `--ozone-platform-hint`-Argumente in `DLUA_DISCORD`
+bzw. im Discord-Starter bleiben vorrangig. Bei Flatpak müssen die Display-Sockets
+zusätzlich durch die vorhandenen Flatpak-Berechtigungen zugänglich sein.
+Die Auswahl ändert diese Berechtigungen nicht.
+
+Studio selbst lässt sich zur Diagnose mit `GDK_BACKEND=wayland dlua gui` bzw.
+`GDK_BACKEND=x11 dlua gui` starten (vorher Studio vollständig schließen).
+Die Unterstützung für Bildschirmfreigabe hängt weiterhin vom Discord-Client,
+Compositor und dessen Portal-/PipeWire-Einrichtung ab.
+
 ```bash
 dlua gui
 ```

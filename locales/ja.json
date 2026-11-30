@@ -121,5 +121,9 @@
   "Geladene Skripte: {count}": "読み込み済みスクリプト: {count}",
   "Clean Discord, neu gedacht.": "すっきりした Discord を、新しいデザインで。",
   "Graphitflächen, dezente Mint-Akzente und mehr Ruhe im Chat. Nocturne gestaltet Discord als zusammenhängende Oberfläche – von der Kanalliste bis zum Nachrichtenfeld.": "グラファイト色の背景、控えめなミントのアクセント、落ち着いたチャット。Nocturne はチャンネル一覧からメッセージ入力欄まで、Discord 全体を統一されたデザインにします。",
-  "Server per Rechtsklick anpinnen · Pins lokal gespeichert\nAbgesetzte Seitenleisten · Mint-Markierung für aktive Chats\nNachrichtenkarten & Menüs · Fokusrahmen im Editor\nAnpassbare Farben · Schmale Fenster · Reduzierte Animationen": "右クリックでサーバーをピン留め・設定はローカルに保存\n区切りが明確なサイドバー・アクティブなチャットをミント色で表示\nメッセージカードとメニュー・入力欄のフォーカス枠\n色のカスタマイズ・狭いウィンドウ対応・アニメーション軽減"
+  "Server per Rechtsklick anpinnen · Pins lokal gespeichert\nAbgesetzte Seitenleisten · Mint-Markierung für aktive Chats\nNachrichtenkarten & Menüs · Fokusrahmen im Editor\nAnpassbare Farben · Schmale Fenster · Reduzierte Animationen": "右クリックでサーバーをピン留め・設定はローカルに保存\n区切りが明確なサイドバー・アクティブなチャットをミント色で表示\nメッセージカードとメニュー・入力欄のフォーカス枠\n色のカスタマイズ・狭いウィンドウ対応・アニメーション軽減",
+  "Discord-Anzeige": "Discord の表示方式",
+  "Automatisch": "自動",
+  "Automatisch, Wayland oder X11. Gilt nach vollständigem Neustart von Discord.": "自動、Wayland、X11 から選択。Discord を完全に再起動すると適用されます。",
+  "Anzeige gespeichert. Discord vollständig schließen und mit dLua neu starten.": "表示設定を保存しました。Discord を完全に終了し、dLua 経由で再起動してください。"
 }

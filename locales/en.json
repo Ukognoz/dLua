@@ -121,5 +121,9 @@
   "Geladene Skripte: {count}": "Loaded scripts: {count}",
   "Clean Discord, neu gedacht.": "A fresh take on a clean Discord.",
   "Graphitflächen, dezente Mint-Akzente und mehr Ruhe im Chat. Nocturne gestaltet Discord als zusammenhängende Oberfläche – von der Kanalliste bis zum Nachrichtenfeld.": "Graphite surfaces, subtle mint accents and a calmer chat. Nocturne gives Discord a consistent design, from the channel list to the message box.",
-  "Server per Rechtsklick anpinnen · Pins lokal gespeichert\nAbgesetzte Seitenleisten · Mint-Markierung für aktive Chats\nNachrichtenkarten & Menüs · Fokusrahmen im Editor\nAnpassbare Farben · Schmale Fenster · Reduzierte Animationen": "Pin servers with a right click · Pins saved locally\nDistinct sidebars · Mint highlight for active chats\nMessage cards & menus · Focus outline in the editor\nCustomizable colors · Narrow windows · Reduced animations"
+  "Server per Rechtsklick anpinnen · Pins lokal gespeichert\nAbgesetzte Seitenleisten · Mint-Markierung für aktive Chats\nNachrichtenkarten & Menüs · Fokusrahmen im Editor\nAnpassbare Farben · Schmale Fenster · Reduzierte Animationen": "Pin servers with a right click · Pins saved locally\nDistinct sidebars · Mint highlight for active chats\nMessage cards & menus · Focus outline in the editor\nCustomizable colors · Narrow windows · Reduced animations",
+  "Discord-Anzeige": "Discord display",
+  "Automatisch": "Automatic",
+  "Automatisch, Wayland oder X11. Gilt nach vollständigem Neustart von Discord.": "Automatic, Wayland or X11. Applies after fully restarting Discord.",
+  "Anzeige gespeichert. Discord vollständig schließen und mit dLua neu starten.": "Display setting saved. Quit Discord completely and restart it with dLua."
 }

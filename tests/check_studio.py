@@ -33,6 +33,11 @@ failures = []
 
 def activate(app):
     window = Window(app)
+    expected_backend = os.environ.get("DLUA_TEST_BACKEND")
+    actual_backend = window.get_display().__gtype__.name
+    if expected_backend:
+        assert expected_backend.lower() in actual_backend.lower(), actual_backend
+    print("GTK display:", actual_backend)
     window.present()
 
     def check():
@@ -75,6 +80,10 @@ def activate(app):
             window.language_row.set_selected(0)
             window.language_row.set_selected(3)
             assert module["read_settings"]()["language"] == "ja"
+            window.display_row.set_selected(2)
+            assert module["read_settings"]()["display_backend"] == "x11"
+            window.display_row.set_selected(0)
+            assert module["read_settings"]()["display_backend"] == "auto"
             window.workspace.set_visible_child_name(os.environ.get("DLUA_TEST_VIEW", "settings"))
             print("PASS: opt-ins, renamed marketplace download, color preview/apply/reset, unsaved guard, language setting")
             GLib.timeout_add(300, capture)

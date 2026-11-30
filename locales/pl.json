@@ -121,5 +121,9 @@
   "Geladene Skripte: {count}": "Załadowane skrypty: {count}",
   "Clean Discord, neu gedacht.": "Nowe spojrzenie na przejrzysty Discord.",
   "Graphitflächen, dezente Mint-Akzente und mehr Ruhe im Chat. Nocturne gestaltet Discord als zusammenhängende Oberfläche – von der Kanalliste bis zum Nachrichtenfeld.": "Grafitowe powierzchnie, subtelne miętowe akcenty i spokojniejszy czat. Nocturne nadaje Discordowi spójny wygląd — od listy kanałów po pole wiadomości.",
-  "Server per Rechtsklick anpinnen · Pins lokal gespeichert\nAbgesetzte Seitenleisten · Mint-Markierung für aktive Chats\nNachrichtenkarten & Menüs · Fokusrahmen im Editor\nAnpassbare Farben · Schmale Fenster · Reduzierte Animationen": "Przypinanie serwerów prawym przyciskiem · Przypięcia zapisane lokalnie\nWyraźne panele boczne · Miętowe wyróżnienie aktywnych czatów\nKarty wiadomości i menu · Obramowanie aktywnego edytora\nWłasne kolory · Wąskie okna · Ograniczone animacje"
+  "Server per Rechtsklick anpinnen · Pins lokal gespeichert\nAbgesetzte Seitenleisten · Mint-Markierung für aktive Chats\nNachrichtenkarten & Menüs · Fokusrahmen im Editor\nAnpassbare Farben · Schmale Fenster · Reduzierte Animationen": "Przypinanie serwerów prawym przyciskiem · Przypięcia zapisane lokalnie\nWyraźne panele boczne · Miętowe wyróżnienie aktywnych czatów\nKarty wiadomości i menu · Obramowanie aktywnego edytora\nWłasne kolory · Wąskie okna · Ograniczone animacje",
+  "Discord-Anzeige": "Wyświetlanie Discorda",
+  "Automatisch": "Automatycznie",
+  "Automatisch, Wayland oder X11. Gilt nach vollständigem Neustart von Discord.": "Automatycznie, Wayland lub X11. Obowiązuje po pełnym ponownym uruchomieniu Discorda.",
+  "Anzeige gespeichert. Discord vollständig schließen und mit dLua neu starten.": "Zapisano ustawienie wyświetlania. Zamknij Discorda całkowicie i uruchom go ponownie z dLua."
 }

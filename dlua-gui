@@ -408,6 +408,17 @@ class StudioWindow(Adw.ApplicationWindow):
         self.always_row.set_active(integration_enabled())
         self.always_row.connect("notify::active", self.on_always_discord)
         group.add(self.always_row)
+        self.display_row = Adw.ComboRow(title=tr("Discord-Anzeige"),
+            subtitle=tr("Automatisch, Wayland oder X11. Gilt nach vollständigem Neustart von Discord."),
+            model=Gtk.StringList.new([tr("Automatisch"), "Wayland", "X11 / XWayland"]))
+        try:
+            backend = read_settings().get("display_backend", "auto")
+        except (OSError, ValueError):
+            backend = "auto"
+        self.display_row.set_selected(("auto", "wayland", "x11").index(
+            backend if backend in {"auto", "wayland", "x11"} else "auto"))
+        self.display_row.connect("notify::selected", self.on_display_changed)
+        group.add(self.display_row)
         info = Adw.ActionRow(
             title=tr("Deine Skripte, deine Auswahl"),
             subtitle=tr("Im Editor Auto-Initialize pro Skript einschalten. Die Auswahl bleibt "
@@ -430,6 +441,14 @@ class StudioWindow(Adw.ApplicationWindow):
         try:
             set_preference("language", list(LANGUAGES)[row.get_selected()])
             self.toast(tr("Sprache gespeichert. Studio neu öffnen, um sie anzuwenden."))
+        except (OSError, ValueError) as error:
+            self.append_log(str(error))
+            self.toast(tr("Einstellung konnte nicht gespeichert werden"))
+
+    def on_display_changed(self, row, _property):
+        try:
+            set_preference("display_backend", ("auto", "wayland", "x11")[row.get_selected()])
+            self.toast(tr("Anzeige gespeichert. Discord vollständig schließen und mit dLua neu starten."))
         except (OSError, ValueError) as error:
             self.append_log(str(error))
             self.toast(tr("Einstellung konnte nicht gespeichert werden"))
