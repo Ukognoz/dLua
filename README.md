@@ -6,7 +6,7 @@ Laden und Entladen deiner Skripte; Kate bleibt weiterhin vollständig unterstüt
 
 ## Installation (CachyOS)
 
-### Arch-Paket (0.1.0)
+### Arch-Paket (0.2.0)
 
 Das Paket heißt `dlua`. `PKGBUILD` und die daraus erzeugte `.SRCINFO` liegen im
 Repository. Das ist die Vorbereitung für das AUR; eine Veröffentlichung dort
@@ -60,7 +60,7 @@ Danach `dlua gui` ausführen oder „dLua Studio“ im Anwendungsmenü starten.
 Erkannt werden `discord`, `vesktop`, `legcord` und die Flatpaks `com.discordapp.Discord` / `dev.vencord.Vesktop`.
 Anderes Binary: `DLUA_DISCORD="mein-discord" dlua start`.
 Wenn noch kein eigenes Skript vorhanden ist, legt der Installer das mitgelieferte
-`discord_clean.lua` als Ausgangspunkt im Skriptordner an.
+`Nocturnev2.1.lua` als Ausgangspunkt im Skriptordner an.
 
 ### Discord-Neustart für dLua
 
@@ -125,6 +125,17 @@ Diagnosen des Hintergrundladers: `$XDG_DATA_HOME/dlua/auto-initialize.log`
 
 ## Clean Discord · Nocturne
 
+### Studio-Sprachen
+
+Unter **Einstellungen → Studio-Sprache** stehen Deutsch, Englisch, Polnisch,
+Japanisch und Französisch zur Auswahl. Die Auswahl wird gespeichert und beim
+nächsten Start von Studio angewendet; ohne Auswahl wird die Systemsprache genutzt
+(Englisch bei nicht unterstützten Sprachen). Die UTF-8-Sprachdateien liegen unter
+`locales/de.json`, `en.json`, `pl.json`, `ja.json` und `fr.json`. `ja` ist der
+Sprachcode für Japanisch. Fehlende Übersetzungen fallen auf den deutschen Quelltext
+zurück. Technische CLI-/Aktivitätsmeldungen und Nocturnes Discord-Menü bleiben
+vorerst in ihrer bisherigen Sprache.
+
 ### Marketplace in Studio
 
 Oben in Studio zwischen **Editor** und **Marketplace** wechseln. Der lokal
@@ -137,7 +148,19 @@ Abweichende lokale Versionen werden vor einem bestätigten Update unter
 ~/.config/dlua/backups/ gesichert. Der Marketplace benötigt weder Konto noch Server.
 Weitere Einträge lassen sich über die mitgelieferte marketplace.json ergänzen.
 
-Das mitgelieferte `discord_clean.lua` gestaltet Discord in Graphit mit Mint-Akzenten:
+Neue Downloads heißen **`Nocturnev2.1.lua`**. Vorhandene `discord_clean.lua`-Dateien
+bleiben unangetastet und unterstützen ebenfalls die Farbanpassung. Beim manuellen
+Umstieg nur eine der beiden Theme-Dateien laden bzw. für Auto-Initialize auswählen.
+
+Die Nocturne-Karte bietet unter **Akzentfarbe** fünf Presets und einen freien
+Farbwähler mit sofortiger Vorschau. **Farbe übernehmen** speichert die Wahl und
+lädt ein bereits aktives Nocturne mit der neuen Farbe erneut. Ist Discord offline
+oder das Theme noch nicht geladen, gilt sie beim nächsten Laden. **Standardfarbe**
+entfernt die Farbanpassung. Die Einstellung liegt in `settings.json`; eigene
+Lua-Dateien werden nicht überschrieben. Ungespeicherte Änderungen am ausgewählten
+Theme müssen zuerst gespeichert werden. Marketplace-Updates erhalten die Farbwahl.
+
+Das mitgelieferte `Nocturnev2.1.lua` gestaltet Discord in Graphit mit Mint-Akzenten:
 abgesetzte Seitenleisten, klar markierte Kanäle und Direktnachrichten, ein Eingabefeld
 mit Fokusrahmen sowie abgestimmte Nachrichtenkarten, Menüs und Suchergebnisse.
 Die Abstände passen sich schmaleren Fenstern an. Schriftgröße, kompakter Chatmodus,
@@ -208,8 +231,10 @@ dlua run FILE        eine Datei injizieren
 dlua unload NAME     Skript entladen
 dlua list            geladene Skripte
 dlua eval 'CODE'     Lua direkt ausführen
-dlua auto-initialize discord_clean.lua on   Autoladen für dieses Skript einschalten
-dlua auto-initialize discord_clean.lua off  Autoladen ausschalten
+dlua auto-initialize Nocturnev2.1.lua on   Autoladen für dieses Skript einschalten
+dlua auto-initialize Nocturnev2.1.lua off  Autoladen ausschalten
+dlua accent '#b4a0ff'    Nocturne-Akzentfarbe speichern und aktives Theme aktualisieren
+dlua accent reset        Akzentfarbe zurücksetzen
 dlua integration on     Discord-Anwendungsstarter auf dLua umstellen
 dlua integration off    Bisherigen Discord-Starter wiederherstellen
 dlua integration status Status der Startintegration anzeigen

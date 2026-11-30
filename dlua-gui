@@ -19,13 +19,15 @@ from typing import Callable
 
 from dlua_config import read_settings, set_auto_initialize, integration_enabled, set_integration
 from dlua_config import asset_path
+from dlua_config import set_preference, accent_palette, NOCTURNE_FILES
+from dlua_i18n import tr, LANGUAGES, LANGUAGE
 
 try:
     import gi
 
     gi.require_version("Adw", "1")
     gi.require_version("Gtk", "4.0")
-    from gi.repository import Adw, Gio, GLib, Gtk
+    from gi.repository import Adw, Gio, GLib, Gtk, Gdk
 except (ImportError, ValueError) as error:
     sys.exit(
         "dLua Studio braucht GTK4 und libadwaita. "
@@ -149,7 +151,7 @@ def cli_path() -> Path:
 
 class StudioWindow(Adw.ApplicationWindow):
     def __init__(self, application: Adw.Application):
-        super().__init__(application=application, title="dLua Studio")
+        super().__init__(application=application, title=tr("dLua Studio"))
         self.set_default_size(1240, 820)
         self.set_size_request(920, 620)
         self.cli = cli_path()
@@ -175,16 +177,16 @@ class StudioWindow(Adw.ApplicationWindow):
 
     def _build_ui(self) -> None:
         title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        title = Gtk.Label(label="dLua Studio", xalign=0)
+        title = Gtk.Label(label=tr("dLua Studio"), xalign=0)
         title.add_css_class("app-title")
-        subtitle = Gtk.Label(label="Discord scripting workspace", xalign=0)
+        subtitle = Gtk.Label(label=tr("Discord scripting workspace"), xalign=0)
         subtitle.add_css_class("app-subtitle")
         title_box.append(title)
         title_box.append(subtitle)
         header = Adw.HeaderBar()
         header.set_title_widget(title_box)
 
-        self.status_label = Gtk.Label(label="PRÜFE VERBINDUNG")
+        self.status_label = Gtk.Label(label=tr("PRÜFE VERBINDUNG"))
         self.status_label.add_css_class("status-pill")
         self.status_label.add_css_class("status-offline")
         header.pack_start(self.status_label)
@@ -200,9 +202,9 @@ class StudioWindow(Adw.ApplicationWindow):
         pane.set_start_child(self._make_sidebar())
         pane.set_resize_start_child(False)
         pane.set_shrink_start_child(False)
-        self.workspace.add_titled(self._make_editor_area(), "editor", "Editor")
-        self.workspace.add_titled(self._make_marketplace(), "marketplace", "Marketplace")
-        self.workspace.add_titled(self._make_settings(), "settings", "Einstellungen")
+        self.workspace.add_titled(self._make_editor_area(), "editor", tr("Editor"))
+        self.workspace.add_titled(self._make_marketplace(), "marketplace", tr("Marketplace"))
+        self.workspace.add_titled(self._make_settings(), "settings", tr("Einstellungen"))
         self.workspace.connect("notify::visible-child-name", lambda *_: self.refresh_marketplace())
         pane.set_end_child(self.workspace)
         root.append(pane)
@@ -221,11 +223,11 @@ class StudioWindow(Adw.ApplicationWindow):
         heading_row.set_margin_top(16)
         heading_row.set_margin_start(16)
         heading_row.set_margin_end(12)
-        heading = Gtk.Label(label="DEINE SKRIPTE", xalign=0, hexpand=True)
+        heading = Gtk.Label(label=tr("DEINE SKRIPTE"), xalign=0, hexpand=True)
         heading.add_css_class("sidebar-heading")
         heading_row.append(heading)
         refresh = Gtk.Button(icon_name="view-refresh-symbolic")
-        refresh.set_tooltip_text("Skriptliste aktualisieren")
+        refresh.set_tooltip_text(tr("Skriptliste aktualisieren"))
         refresh.connect("clicked", lambda *_: self.refresh_scripts())
         heading_row.append(refresh)
         sidebar.append(heading_row)
@@ -244,34 +246,34 @@ class StudioWindow(Adw.ApplicationWindow):
         runtime.set_margin_start(12)
         runtime.set_margin_end(12)
         runtime.set_margin_top(8)
-        runtime_heading = Gtk.Label(label="DISCORD RUNTIME", xalign=0)
+        runtime_heading = Gtk.Label(label=tr("DISCORD RUNTIME"), xalign=0)
         runtime_heading.add_css_class("sidebar-heading")
         runtime.append(runtime_heading)
         runtime_copy = Gtk.Label(
-            label="Beendet laufendes Discord und startet es mit dLua neu.",
+            label=tr("Beendet laufendes Discord und startet es mit dLua neu."),
             wrap=True,
             xalign=0,
         )
         runtime_copy.add_css_class("script-meta")
         runtime.append(runtime_copy)
-        self.launch_button = Gtk.Button(label="Discord mit dLua starten")
+        self.launch_button = Gtk.Button(label=tr("Discord mit dLua starten"))
         self.launch_button.add_css_class("action-button")
-        self.launch_button.set_tooltip_text("Beendet laufendes Discord und startet es mit dLua-Debug-Port neu")
+        self.launch_button.set_tooltip_text(tr("Beendet laufendes Discord und startet es mit dLua-Debug-Port neu"))
         self.launch_button.connect("clicked", self.on_launch)
         runtime.append(self.launch_button)
-        self.sync_button = Gtk.Button(label="Live Sync starten")
+        self.sync_button = Gtk.Button(label=tr("Live Sync starten"))
         self.sync_button.add_css_class("action-button")
         self.sync_button.add_css_class("accent-button")
-        self.sync_button.set_tooltip_text("Startet Discord mit dLua und lädt gespeicherte Skriptänderungen automatisch")
+        self.sync_button.set_tooltip_text(tr("Startet Discord mit dLua und lädt gespeicherte Skriptänderungen automatisch"))
         self.sync_button.connect("clicked", self.on_toggle_sync)
         runtime.append(self.sync_button)
-        check = Gtk.Button(label="Verbindung prüfen", icon_name="network-transmit-receive-symbolic")
+        check = Gtk.Button(label=tr("Verbindung prüfen"), icon_name="network-transmit-receive-symbolic")
         check.add_css_class("action-button")
         check.connect("clicked", lambda *_: self.check_connection(silent=False))
         runtime.append(check)
         sidebar.append(runtime)
 
-        new_button = Gtk.Button(label="Neues Skript", icon_name="list-add-symbolic")
+        new_button = Gtk.Button(label=tr("Neues Skript"), icon_name="list-add-symbolic")
         new_button.add_css_class("action-button")
         new_button.set_margin_start(12)
         new_button.set_margin_end(12)
@@ -284,22 +286,22 @@ class StudioWindow(Adw.ApplicationWindow):
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         toolbar = Gtk.Box(spacing=8)
         toolbar.add_css_class("editor-toolbar")
-        self.editor_title = Gtk.Label(label="Kein Skript ausgewählt", xalign=0, hexpand=True)
+        self.editor_title = Gtk.Label(label=tr("Kein Skript ausgewählt"), xalign=0, hexpand=True)
         self.editor_title.add_css_class("editor-title")
         toolbar.append(self.editor_title)
         self.delete_button = Gtk.Button(icon_name="user-trash-symbolic")
-        self.delete_button.set_tooltip_text("Aktuelles Skript löschen")
+        self.delete_button.set_tooltip_text(tr("Aktuelles Skript löschen"))
         self.delete_button.connect("clicked", self.on_delete_script)
         toolbar.append(self.delete_button)
-        self.unload_button = Gtk.Button(label="Entladen", icon_name="process-stop-symbolic")
+        self.unload_button = Gtk.Button(label=tr("Entladen"), icon_name="process-stop-symbolic")
         self.unload_button.add_css_class("action-button")
         self.unload_button.connect("clicked", self.on_unload)
         toolbar.append(self.unload_button)
-        self.run_button = Gtk.Button(label="Jetzt laden", icon_name="media-playback-start-symbolic")
+        self.run_button = Gtk.Button(label=tr("Jetzt laden"), icon_name="media-playback-start-symbolic")
         self.run_button.add_css_class("action-button")
         self.run_button.connect("clicked", self.on_run)
         toolbar.append(self.run_button)
-        save = Gtk.Button(label="Speichern", icon_name="document-save-symbolic")
+        save = Gtk.Button(label=tr("Speichern"), icon_name="document-save-symbolic")
         save.add_css_class("action-button")
         save.add_css_class("accent-button")
         save.connect("clicked", lambda *_: self.save_current())
@@ -307,8 +309,8 @@ class StudioWindow(Adw.ApplicationWindow):
         column.append(toolbar)
 
         self.auto_row = Adw.SwitchRow(
-            title="Auto-Initialize with Discord",
-            subtitle="Dieses Skript beim dLua-Discord-Start automatisch laden",
+            title=tr("Auto-Initialize with Discord"),
+            subtitle=tr("Dieses Skript beim dLua-Discord-Start automatisch laden"),
         )
         self.auto_row.connect("notify::active", self.on_auto_initialize)
         auto_group = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
@@ -341,8 +343,8 @@ class StudioWindow(Adw.ApplicationWindow):
         editor_scroll.set_child(self.editor)
         self.empty_page = Adw.StatusPage(
             icon_name="text-x-script-symbolic",
-            title="Bereit für dein nächstes Skript",
-            description="Erstelle links ein Lua-Skript oder wähle eines aus deiner Bibliothek.",
+            title=tr("Bereit für dein nächstes Skript"),
+            description=tr("Erstelle links ein Lua-Skript oder wähle eines aus deiner Bibliothek."),
         )
         self.editor_stack = Gtk.Stack()
         self.editor_stack.add_named(self.empty_page, "empty")
@@ -355,16 +357,16 @@ class StudioWindow(Adw.ApplicationWindow):
         log_header.set_margin_top(8)
         log_header.set_margin_start(14)
         log_header.set_margin_end(8)
-        log_title = Gtk.Label(label="AKTIVITÄT", xalign=0, hexpand=True)
+        log_title = Gtk.Label(label=tr("AKTIVITÄT"), xalign=0, hexpand=True)
         log_title.add_css_class("log-heading")
         log_header.append(log_title)
-        console = Gtk.Button(label="Lua-Konsole", icon_name="utilities-terminal-symbolic")
+        console = Gtk.Button(label=tr("Lua-Konsole"), icon_name="utilities-terminal-symbolic")
         console.add_css_class("action-button")
-        console.set_tooltip_text("Lua-Code direkt im Discord-Renderer ausführen")
+        console.set_tooltip_text(tr("Lua-Code direkt im Discord-Renderer ausführen"))
         console.connect("clicked", self.on_eval_console)
         log_header.append(console)
         clear_log = Gtk.Button(icon_name="edit-clear-symbolic")
-        clear_log.set_tooltip_text("Protokoll leeren")
+        clear_log.set_tooltip_text(tr("Protokoll leeren"))
         clear_log.connect("clicked", lambda *_: self.log_buffer.set_text(""))
         log_header.append(clear_log)
         log_box.append(log_header)
@@ -387,34 +389,50 @@ class StudioWindow(Adw.ApplicationWindow):
 
     def _make_settings(self) -> Gtk.Widget:
         page = Adw.PreferencesPage()
+        language_group = Adw.PreferencesGroup(title=tr("Sprache"))
+        self.language_row = Adw.ComboRow(title=tr("Studio-Sprache"),
+            subtitle=tr("Wird beim nächsten Start von Studio angewendet."),
+            model=Gtk.StringList.new(list(LANGUAGES.values())))
+        self.language_row.set_selected(list(LANGUAGES).index(LANGUAGE))
+        self.language_row.connect("notify::selected", self.on_language_changed)
+        language_group.add(self.language_row)
+        page.add(language_group)
         group = Adw.PreferencesGroup(
-            title="Discord-Start",
-            description="Beide Automatiken sind freiwillig und anfangs ausgeschaltet.",
+            title=tr("Discord-Start"),
+            description=tr("Beide Automatiken sind freiwillig und anfangs ausgeschaltet."),
         )
         self.always_row = Adw.SwitchRow(
-            title="Always use dLua Discord",
-            subtitle="Discord aus dem Anwendungsmenü und über Discord-Links mit dLua starten",
+            title=tr("Always use dLua Discord"),
+            subtitle=tr("Discord aus dem Anwendungsmenü und über Discord-Links mit dLua starten"),
         )
         self.always_row.set_active(integration_enabled())
         self.always_row.connect("notify::active", self.on_always_discord)
         group.add(self.always_row)
         info = Adw.ActionRow(
-            title="Deine Skripte, deine Auswahl",
-            subtitle="Im Editor Auto-Initialize pro Skript einschalten. Die Auswahl bleibt "
-                     "nach dem Schließen von Studio aktiv. Live Sync lädt weiterhin alle Skripte.",
+            title=tr("Deine Skripte, deine Auswahl"),
+            subtitle=tr("Im Editor Auto-Initialize pro Skript einschalten. Die Auswahl bleibt "
+                     "nach dem Schließen von Studio aktiv. Live Sync lädt weiterhin alle Skripte."),
         )
         info.set_subtitle_lines(0)
         group.add(info)
         detail = Adw.ActionRow(
-            title="Rückgängig machen",
-            subtitle="Ausschalten stellt deinen bisherigen Discord-Starter wieder her. "
+            title=tr("Rückgängig machen"),
+            subtitle=tr("Ausschalten stellt deinen bisherigen Discord-Starter wieder her. "
                      "Die Änderung gilt ab dem nächsten Start. Terminal-Aufrufe wie "
-                     "/usr/bin/discord umgehen diese Einstellung.",
+                     "/usr/bin/discord umgehen diese Einstellung."),
         )
         detail.set_subtitle_lines(0)
         group.add(detail)
         page.add(group)
         return page
+
+    def on_language_changed(self, row, _property):
+        try:
+            set_preference("language", list(LANGUAGES)[row.get_selected()])
+            self.toast(tr("Sprache gespeichert. Studio neu öffnen, um sie anzuwenden."))
+        except (OSError, ValueError) as error:
+            self.append_log(str(error))
+            self.toast(tr("Einstellung konnte nicht gespeichert werden"))
 
     def on_auto_initialize(self, row: Adw.SwitchRow, _property) -> None:
         if self.updating_preferences or self.current_path is None:
@@ -427,10 +445,10 @@ class StudioWindow(Adw.ApplicationWindow):
             row.set_active(not enabled)
             self.updating_preferences = False
             self.append_log(f"Auto-Initialize konnte nicht gespeichert werden: {error}")
-            self.toast("Einstellung konnte nicht gespeichert werden")
+            self.toast(tr("Einstellung konnte nicht gespeichert werden"))
             return
         self.append_log(f"Auto-Initialize {self.current_path.name}: {'an' if enabled else 'aus'}")
-        self.toast("Automatisches Laden aktiviert" if enabled else "Automatisches Laden deaktiviert")
+        self.toast(tr("Automatisches Laden aktiviert") if enabled else tr("Automatisches Laden deaktiviert"))
 
     def on_always_discord(self, row: Adw.SwitchRow, _property) -> None:
         if self.updating_preferences:
@@ -443,20 +461,20 @@ class StudioWindow(Adw.ApplicationWindow):
             row.set_active(integration_enabled())
             self.updating_preferences = False
             self.append_log(f"Discord-Startintegration fehlgeschlagen: {error}")
-            self.toast("Startintegration konnte nicht geändert werden – siehe Aktivität")
+            self.toast(tr("Startintegration konnte nicht geändert werden – siehe Aktivität"))
             return
         self.append_log("Always use dLua Discord: " + ("an" if enabled else "aus"))
-        self.toast("Discord startet künftig mit dLua" if enabled else "Bisheriger Discord-Starter wiederhergestellt")
+        self.toast(tr("Discord startet künftig mit dLua") if enabled else tr("Bisheriger Discord-Starter wiederhergestellt"))
 
     def _make_marketplace(self) -> Gtk.Widget:
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
         page.add_css_class("market-page")
         for side in ("top", "bottom", "start", "end"):
             getattr(page, f"set_margin_{side}")(28)
-        title = Gtk.Label(label="Marketplace", xalign=0)
+        title = Gtk.Label(label=tr("Marketplace"), xalign=0)
         title.add_css_class("market-heading")
         page.append(title)
-        lead = Gtk.Label(label="Mach Discord zu deinem. Entdecke Themes für dLua.", xalign=0, wrap=True)
+        lead = Gtk.Label(label=tr("Mach Discord zu deinem. Entdecke Themes für dLua."), xalign=0, wrap=True)
         lead.add_css_class("market-lead")
         page.append(lead)
         self.market_cards = []
@@ -468,18 +486,20 @@ class StudioWindow(Adw.ApplicationWindow):
         for item in items:
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
             card.add_css_class("market-card")
-            kicker = Gtk.Label(label=f'{item["category"].upper()}  /  V{item["version"]}  /  VON {item["author"].upper()}', xalign=0)
+            kicker = Gtk.Label(label=tr("{category} / V{version} / VON {author}",
+                category=tr(item["category"]).upper(), version=item["version"], author=item["author"].upper()), xalign=0)
             kicker.add_css_class("market-kicker")
             card.append(kicker)
             name = Gtk.Label(label=item["name"], xalign=0)
             name.add_css_class("market-name")
             card.append(name)
-            subtitle = Gtk.Label(label=item["subtitle"], xalign=0)
+            subtitle = Gtk.Label(label=tr(item["subtitle"]), xalign=0)
             subtitle.add_css_class("market-lead")
             card.append(subtitle)
-            card.append(self._theme_preview())
+            preview = self._theme_preview()
+            card.append(preview)
             for text in (item["description"], item["features"]):
-                label = Gtk.Label(label=text, xalign=0, wrap=True)
+                label = Gtk.Label(label=tr(text), xalign=0, wrap=True)
                 label.set_max_width_chars(65)
                 label.add_css_class("market-copy")
                 card.append(label)
@@ -492,21 +512,23 @@ class StudioWindow(Adw.ApplicationWindow):
             actions.set_row_spacing(6)
             actions.set_min_children_per_line(1)
             actions.set_max_children_per_line(3)
-            install = Gtk.Button(label="Installieren")
+            install = Gtk.Button(label=tr("Installieren"))
             install.add_css_class("market-install")
-            run = Gtk.Button(label="In Discord laden")
-            edit = Gtk.Button(label="Im Editor öffnen")
+            run = Gtk.Button(label=tr("In Discord laden"))
+            edit = Gtk.Button(label=tr("Im Editor öffnen"))
             for button in (install, run, edit):
                 actions.append(button)
             entry = dict(item=item, source=base / item["file"], target=SCRIPTS / item["file"],
                          status=status, install=install, run=run, edit=edit)
+            if item["id"] == "nocturne":
+                card.insert_child_after(self._accent_controls(entry, preview), preview)
             install.connect("clicked", lambda _, e=entry: self.on_market_install(e))
             run.connect("clicked", lambda _, e=entry: self.on_market_run(e))
             edit.connect("clicked", lambda _, e=entry: self.on_market_edit(e))
             self.market_cards.append(entry)
             card.append(actions)
             page.append(card)
-        foot = Gtk.Label(label="Mit dLua ausgelieferter Katalog · Keine Anmeldung nötig\nBei aktivem Live Sync werden installierte Skripte automatisch geladen.", wrap=True, xalign=0)
+        foot = Gtk.Label(label=tr("Mit dLua ausgelieferter Katalog · Keine Anmeldung nötig\nBei aktivem Live Sync werden installierte Skripte automatisch geladen."), wrap=True, xalign=0)
         foot.add_css_class("market-lead")
         page.append(foot)
         clamp = Adw.Clamp(maximum_size=820)
@@ -517,6 +539,88 @@ class StudioWindow(Adw.ApplicationWindow):
         self.refresh_marketplace()
         return scroll
 
+    def _accent_controls(self, entry, preview):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.append(Gtk.Label(label=tr("Akzentfarbe"), xalign=0))
+        hint = Gtk.Label(label=tr("Vorschau sofort · Übernehmen aktualisiert ein bereits geladenes Theme."),
+                         xalign=0, wrap=True)
+        hint.add_css_class("market-lead")
+        box.append(hint)
+        controls = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE,
+                               max_children_per_line=6, column_spacing=6, row_spacing=6)
+        try:
+            color = read_settings().get("nocturne_accent") or "#8ddbbf"
+            accent_palette(color)
+        except (OSError, ValueError):
+            color = "#8ddbbf"
+        rgba = Gdk.RGBA()
+        rgba.parse(color)
+        chooser = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog(title=tr("Akzentfarbe wählen"), with_alpha=False))
+        chooser.set_rgba(rgba)
+        entry["color"] = chooser
+        controls.append(chooser)
+        for name, value in (("Mint", "#8ddbbf"), ("Violett", "#b4a0ff"),
+                            ("Blau", "#85baff"), ("Rosa", "#f0a0c4"), ("Amber", "#eac183")):
+            button = Gtk.Button(label=tr(name))
+            def select(_button, hex_color=value):
+                chosen = Gdk.RGBA()
+                chosen.parse(hex_color)
+                chooser.set_rgba(chosen)
+            button.connect("clicked", select)
+            controls.append(button)
+        box.append(controls)
+        actions = Gtk.Box(spacing=6)
+        apply = Gtk.Button(label=tr("Farbe übernehmen"))
+        apply.add_css_class("suggested-action")
+        reset = Gtk.Button(label=tr("Standardfarbe"))
+        apply.connect("clicked", lambda *_: self.on_accent_apply(entry))
+        reset.connect("clicked", lambda *_: self.on_accent_apply(entry, reset=True))
+        actions.append(apply)
+        actions.append(reset)
+        box.append(actions)
+        entry["accent_buttons"] = (apply, reset)
+        entry["preview_provider"] = Gtk.CssProvider()
+        preview_class = f"nocturne-preview-{id(preview)}"
+        preview.add_css_class(preview_class)
+        Gtk.StyleContext.add_provider_for_display(self.get_display(), entry["preview_provider"],
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+        def update_preview(*_):
+            palette = accent_palette(self._color_hex(chooser))
+            entry["preview_provider"].load_from_string(
+                f".{preview_class} .preview-selected {{color: {palette['accent']}; background: {palette['selected']};}}"
+                f".{preview_class} .preview-input {{border-color: {palette['accent']};}}")
+        chooser.connect("notify::rgba", update_preview)
+        self.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_display(
+            self.get_display(), entry["preview_provider"]))
+        update_preview()
+        return box
+
+    @staticmethod
+    def _color_hex(chooser):
+        rgba = chooser.get_rgba()
+        return "#" + "".join(f"{round(component * 255):02x}" for component in (rgba.red, rgba.green, rgba.blue))
+
+    def on_accent_apply(self, entry, reset=False):
+        if self.current_path and self.current_path.name in NOCTURNE_FILES and self.dirty:
+            self.toast(tr("Bitte zuerst deine Änderungen im Editor speichern"))
+            self.workspace.set_visible_child_name("editor")
+            return
+        color = "reset" if reset else self._color_hex(entry["color"])
+        for button in entry["accent_buttons"]:
+            button.set_sensitive(False)
+        def finished(code, _output):
+            for button in entry["accent_buttons"]:
+                button.set_sensitive(True)
+            if code == 0:
+                if reset:
+                    rgba = Gdk.RGBA()
+                    rgba.parse("#8ddbbf")
+                    entry["color"].set_rgba(rgba)
+                self.toast(tr("Akzentfarbe gespeichert"))
+            else:
+                self.toast(tr("Farbe konnte nicht angewendet werden – siehe Aktivität"))
+        self.run_command(["accent", color], None, finished)
+
     @staticmethod
     def _theme_preview() -> Gtk.Widget:
         """Native illustration, no personal Discord messages or remote assets."""
@@ -526,19 +630,19 @@ class StudioWindow(Adw.ApplicationWindow):
         nav.add_css_class("preview-nav")
         nav.set_size_request(130, -1)
         for index, text in enumerate(("NOCTURNE", "# allgemein", "# inspiration", "# projekte")):
-            label = Gtk.Label(label=text, xalign=0)
+            label = Gtk.Label(label=tr(text), xalign=0)
             label.add_css_class("preview-selected" if index == 1 else "market-lead")
             nav.append(label)
         preview.append(nav)
         chat = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, hexpand=True)
         chat.add_css_class("preview-chat")
-        chat.append(Gtk.Label(label="# allgemein", xalign=0))
+        chat.append(Gtk.Label(label=tr("# allgemein"), xalign=0))
         for width in (170, 120, 155):
             line = Gtk.Box(halign=Gtk.Align.START)
             line.set_size_request(width, 7)
             line.add_css_class("preview-line")
             chat.append(line)
-        composer = Gtk.Label(label="Nachricht schreiben …", xalign=0)
+        composer = Gtk.Label(label=tr("Nachricht schreiben …"), xalign=0)
         composer.add_css_class("preview-input")
         chat.append(composer)
         preview.append(chat)
@@ -550,9 +654,9 @@ class StudioWindow(Adw.ApplicationWindow):
                 source = entry["source"].read_bytes()
                 exists = entry["target"].is_file()
                 same = exists and entry["target"].read_bytes() == source
-                entry["status"].set_text("INSTALLIERT · AKTUELL" if same else
-                    "LOKALE VERSION WEICHT AB" if exists else "BEREIT ZUM INSTALLIEREN")
-                entry["install"].set_label("Installiert" if same else "Aktualisieren" if exists else "Installieren")
+                entry["status"].set_text(tr("INSTALLIERT · AKTUELL") if same else
+                    tr("LOKALE VERSION WEICHT AB") if exists else tr("BEREIT ZUM INSTALLIEREN"))
+                entry["install"].set_label(tr("Installiert") if same else tr("Aktualisieren") if exists else tr("Installieren"))
                 entry["install"].set_sensitive(not same)
                 entry["run"].set_sensitive(exists)
                 entry["edit"].set_sensitive(exists)
@@ -563,7 +667,7 @@ class StudioWindow(Adw.ApplicationWindow):
 
     def on_market_install(self, entry: dict) -> None:
         if self.current_path == entry["target"] and self.dirty:
-            self.toast("Bitte zuerst deine Änderungen im Editor speichern")
+            self.toast(tr("Bitte zuerst deine Änderungen im Editor speichern"))
             self.workspace.set_visible_child_name("editor")
             return
 
@@ -572,7 +676,7 @@ class StudioWindow(Adw.ApplicationWindow):
                 backup = install_market_item(entry["source"], entry["target"])
             except OSError as error:
                 self.append_log(f"Marketplace: Installation fehlgeschlagen: {error}")
-                self.toast("Installation fehlgeschlagen")
+                self.toast(tr("Installation fehlgeschlagen"))
                 return
             if backup:
                 self.append_log(f"Vorherige Version gesichert: {backup}")
@@ -581,13 +685,13 @@ class StudioWindow(Adw.ApplicationWindow):
                 self.current_path = None
             self.refresh_scripts(select=self.current_path or entry["target"])
             self.refresh_marketplace()
-            self.toast("Theme installiert")
+            self.toast(tr("Theme installiert"))
 
         if entry["target"].exists():
-            dialog = Gtk.Dialog(title="Theme aktualisieren?", transient_for=self, modal=True)
-            dialog.add_button("Abbrechen", Gtk.ResponseType.CANCEL)
-            dialog.add_button("Sichern & aktualisieren", Gtk.ResponseType.ACCEPT)
-            label = Gtk.Label(label="Die lokale Datei wird durch die Marketplace-Version ersetzt.\nDeine bisherige Version wird im dLua-Backupordner gesichert.", wrap=True)
+            dialog = Gtk.Dialog(title=tr("Theme aktualisieren?"), transient_for=self, modal=True)
+            dialog.add_button(tr("Abbrechen"), Gtk.ResponseType.CANCEL)
+            dialog.add_button(tr("Sichern & aktualisieren"), Gtk.ResponseType.ACCEPT)
+            label = Gtk.Label(label=tr("Die lokale Datei wird durch die Marketplace-Version ersetzt.\nDeine bisherige Version wird im dLua-Backupordner gesichert."), wrap=True)
             for side in ("top", "bottom", "start", "end"):
                 getattr(label, f"set_margin_{side}")(18)
             dialog.get_content_area().append(label)
@@ -602,7 +706,7 @@ class StudioWindow(Adw.ApplicationWindow):
 
     def on_market_run(self, entry: dict) -> None:
         if self.current_path == entry["target"] and self.dirty:
-            self.toast("Bitte zuerst deine Änderungen im Editor speichern")
+            self.toast(tr("Bitte zuerst deine Änderungen im Editor speichern"))
             self.workspace.set_visible_child_name("editor")
             return
         self.run_command(["run", str(entry["target"])],
@@ -640,7 +744,7 @@ class StudioWindow(Adw.ApplicationWindow):
             self.current_path = None
             self.editor_stack.set_visible_child_name("empty")
             self.editor.set_sensitive(False)
-            self.editor_title.set_text("Kein Skript ausgewählt")
+            self.editor_title.set_text(tr("Kein Skript ausgewählt"))
             self.path_label.set_text("")
             self._set_action_sensitivity(False)
             return
@@ -650,7 +754,7 @@ class StudioWindow(Adw.ApplicationWindow):
     @staticmethod
     def _file_metadata(path: Path) -> str:
         stamp = datetime.fromtimestamp(path.stat().st_mtime).strftime("%d.%m. %H:%M")
-        return f"Geändert {stamp}"
+        return tr("Geändert {stamp}", stamp=stamp)
 
     def on_script_selected(self, _box: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
         if row is None:
@@ -664,7 +768,7 @@ class StudioWindow(Adw.ApplicationWindow):
             contents = path.read_text(encoding="utf-8")
         except OSError as error:
             self.append_log(f"Datei konnte nicht gelesen werden: {error}")
-            self.toast("Skript konnte nicht geöffnet werden")
+            self.toast(tr("Skript konnte nicht geöffnet werden"))
             return
         self.loading_document = True
         self.buffer.set_text(contents)
@@ -689,7 +793,7 @@ class StudioWindow(Adw.ApplicationWindow):
         if self.loading_document or self.current_path is None:
             return
         self.dirty = True
-        self.editor_title.set_text(f"{self.current_path.name} • Ungespeichert")
+        self.editor_title.set_text(tr("{name} • Ungespeichert", name=self.current_path.name))
 
     def _set_action_sensitivity(self, enabled: bool) -> None:
         self.run_button.set_sensitive(enabled)
@@ -700,26 +804,26 @@ class StudioWindow(Adw.ApplicationWindow):
     def save_current(self, silent: bool = False) -> bool:
         if self.current_path is None:
             if not silent:
-                self.toast("Erstelle zuerst ein Skript")
+                self.toast(tr("Erstelle zuerst ein Skript"))
             return False
         start, end = self.buffer.get_bounds()
         try:
             self.current_path.write_text(self.buffer.get_text(start, end, True), encoding="utf-8")
         except OSError as error:
             self.append_log(f"Speichern fehlgeschlagen: {error}")
-            self.toast("Konnte nicht speichern")
+            self.toast(tr("Konnte nicht speichern"))
             return False
         self.dirty = False
         self.editor_title.set_text(self.current_path.name)
         if not silent:
             self.append_log(f"Gespeichert: {self.current_path.name}")
-            self.toast("Skript gespeichert")
+            self.toast(tr("Skript gespeichert"))
         return True
 
     def on_new_script(self, _button: Gtk.Button) -> None:
-        dialog = Gtk.Dialog(title="Neues Lua-Skript", transient_for=self, modal=True)
-        dialog.add_button("Abbrechen", Gtk.ResponseType.CANCEL)
-        create = dialog.add_button("Erstellen", Gtk.ResponseType.ACCEPT)
+        dialog = Gtk.Dialog(title=tr("Neues Lua-Skript"), transient_for=self, modal=True)
+        dialog.add_button(tr("Abbrechen"), Gtk.ResponseType.CANCEL)
+        create = dialog.add_button(tr("Erstellen"), Gtk.ResponseType.ACCEPT)
         create.add_css_class("suggested-action")
         content = dialog.get_content_area()
         content.set_spacing(8)
@@ -727,8 +831,8 @@ class StudioWindow(Adw.ApplicationWindow):
         content.set_margin_bottom(12)
         content.set_margin_start(16)
         content.set_margin_end(16)
-        content.append(Gtk.Label(label="Name ohne .lua-Endung", xalign=0))
-        entry = Gtk.Entry(placeholder_text="z. B. clean-discord")
+        content.append(Gtk.Label(label=tr("Name ohne .lua-Endung"), xalign=0))
+        entry = Gtk.Entry(placeholder_text=tr("z. B. clean-discord"))
         entry.set_activates_default(True)
         content.append(entry)
         dialog.set_default_response(Gtk.ResponseType.ACCEPT)
@@ -738,16 +842,16 @@ class StudioWindow(Adw.ApplicationWindow):
                 raw = entry.get_text().strip().removesuffix(".lua")
                 name = "".join(char for char in raw if char.isalnum() or char in "-_ ").strip()
                 if not name:
-                    self.toast("Bitte einen gültigen Namen eingeben")
+                    self.toast(tr("Bitte einen gültigen Namen eingeben"))
                 else:
                     path = SCRIPTS / f"{name}.lua"
                     if path.exists():
-                        self.toast("Ein Skript mit diesem Namen existiert bereits")
+                        self.toast(tr("Ein Skript mit diesem Namen existiert bereits"))
                     else:
                         path.write_text(TEMPLATE.format(name=name), encoding="utf-8")
                         self.refresh_scripts(select=path)
                         self.append_log(f"Neues Skript erstellt: {path.name}")
-                        self.toast("Neues Skript erstellt")
+                        self.toast(tr("Neues Skript erstellt"))
             window.destroy()
 
         dialog.connect("response", respond)
@@ -757,11 +861,11 @@ class StudioWindow(Adw.ApplicationWindow):
         if self.current_path is None:
             return
         path = self.current_path
-        dialog = Gtk.Dialog(title="Skript löschen?", transient_for=self, modal=True)
-        dialog.add_button("Abbrechen", Gtk.ResponseType.CANCEL)
-        delete = dialog.add_button("Löschen", Gtk.ResponseType.ACCEPT)
+        dialog = Gtk.Dialog(title=tr("Skript löschen?"), transient_for=self, modal=True)
+        dialog.add_button(tr("Abbrechen"), Gtk.ResponseType.CANCEL)
+        delete = dialog.add_button(tr("Löschen"), Gtk.ResponseType.ACCEPT)
         delete.add_css_class("destructive-action")
-        label = Gtk.Label(label=f"„{path.name}“ wird aus deinem dLua-Skriptordner entfernt.", wrap=True, xalign=0)
+        label = Gtk.Label(label=tr("„{name}“ wird aus deinem dLua-Skriptordner entfernt.", name=path.name), wrap=True, xalign=0)
         label.set_margin_top(12)
         label.set_margin_bottom(12)
         label.set_margin_start(16)
@@ -777,10 +881,10 @@ class StudioWindow(Adw.ApplicationWindow):
                     self.current_path = None
                     self.dirty = False
                     self.refresh_scripts()
-                    self.toast("Skript gelöscht")
+                    self.toast(tr("Skript gelöscht"))
                 except (OSError, ValueError) as error:
                     self.append_log(f"Löschen fehlgeschlagen: {error}")
-                    self.toast("Konnte nicht löschen")
+                    self.toast(tr("Konnte nicht löschen"))
             window.destroy()
 
         dialog.connect("response", respond)
@@ -794,7 +898,7 @@ class StudioWindow(Adw.ApplicationWindow):
     def _on_launch_finished(self, code: int, _output: str) -> None:
         self.launch_button.set_sensitive(True)
         self.sync_button.set_sensitive(True)
-        self.toast("Discord-Start mit dLua angefordert" if code == 0 else "Discord konnte nicht gestartet werden")
+        self.toast(tr("Discord-Start mit dLua angefordert") if code == 0 else tr("Discord konnte nicht gestartet werden"))
         if code == 0:
             GLib.timeout_add(1800, self._check_connection_once)
 
@@ -807,7 +911,7 @@ class StudioWindow(Adw.ApplicationWindow):
             self.run_command(["run", str(self.current_path)], f"Lade {self.current_path.name} …", self._on_run_finished)
 
     def _on_run_finished(self, code: int, _output: str) -> None:
-        self.toast("Skript geladen" if code == 0 else "Skript konnte nicht geladen werden")
+        self.toast(tr("Skript geladen") if code == 0 else tr("Skript konnte nicht geladen werden"))
         self.check_connection(silent=True)
 
     def on_unload(self, _button: Gtk.Button) -> None:
@@ -815,13 +919,13 @@ class StudioWindow(Adw.ApplicationWindow):
             self.run_command(["unload", self.current_path.stem], f"Entlade {self.current_path.name} …", self._on_unload_finished)
 
     def _on_unload_finished(self, code: int, _output: str) -> None:
-        self.toast("Skript entladen" if code == 0 else "Skript konnte nicht entladen werden")
+        self.toast(tr("Skript entladen") if code == 0 else tr("Skript konnte nicht entladen werden"))
 
     def on_eval_console(self, _button: Gtk.Button) -> None:
-        dialog = Gtk.Dialog(title="Lua-Konsole", transient_for=self, modal=True)
+        dialog = Gtk.Dialog(title=tr("Lua-Konsole"), transient_for=self, modal=True)
         dialog.set_default_size(640, 310)
-        dialog.add_button("Abbrechen", Gtk.ResponseType.CANCEL)
-        run = dialog.add_button("In Discord ausführen", Gtk.ResponseType.ACCEPT)
+        dialog.add_button(tr("Abbrechen"), Gtk.ResponseType.CANCEL)
+        run = dialog.add_button(tr("In Discord ausführen"), Gtk.ResponseType.ACCEPT)
         run.add_css_class("suggested-action")
         content = dialog.get_content_area()
         content.set_spacing(8)
@@ -830,7 +934,7 @@ class StudioWindow(Adw.ApplicationWindow):
         content.set_margin_start(16)
         content.set_margin_end(16)
         hint = Gtk.Label(
-            label="Dieser Code wird sofort im Discord-Renderer ausgeführt und beim nächsten Konsolenlauf ersetzt.",
+            label=tr("Dieser Code wird sofort im Discord-Renderer ausgeführt und beim nächsten Konsolenlauf ersetzt."),
             wrap=True,
             xalign=0,
         )
@@ -856,7 +960,7 @@ class StudioWindow(Adw.ApplicationWindow):
             start, end = buffer.get_bounds()
             code = buffer.get_text(start, end, True).strip()
             if not code:
-                self.toast("Die Lua-Konsole ist leer")
+                self.toast(tr("Die Lua-Konsole ist leer"))
                 return
             self.run_command(["eval", code], "Lua-Konsole wird ausgeführt …", self._on_eval_finished)
             window.destroy()
@@ -865,7 +969,7 @@ class StudioWindow(Adw.ApplicationWindow):
         dialog.present()
 
     def _on_eval_finished(self, code: int, _output: str) -> None:
-        self.toast("Lua-Code ausgeführt" if code == 0 else "Lua-Code konnte nicht ausgeführt werden")
+        self.toast(tr("Lua-Code ausgeführt") if code == 0 else tr("Lua-Code konnte nicht ausgeführt werden"))
 
     def on_toggle_sync(self, _button: Gtk.Button) -> None:
         if self.sync_process and self.sync_process.poll() is None:
@@ -876,7 +980,7 @@ class StudioWindow(Adw.ApplicationWindow):
     def start_sync(self) -> None:
         if not self.cli.is_file():
             self.append_log(f"dLua-Kommando nicht gefunden: {self.cli}")
-            self.toast("dLua-Kommando nicht gefunden")
+            self.toast(tr("dLua-Kommando nicht gefunden"))
             return
         try:
             self.sync_process = subprocess.Popen(
@@ -885,13 +989,13 @@ class StudioWindow(Adw.ApplicationWindow):
             )
         except OSError as error:
             self.append_log(f"Live Sync konnte nicht starten: {error}")
-            self.toast("Live Sync konnte nicht starten")
+            self.toast(tr("Live Sync konnte nicht starten"))
             return
-        self.sync_button.set_label("Live Sync stoppen")
+        self.sync_button.set_label(tr("Live Sync stoppen"))
         self.launch_button.set_sensitive(False)
-        self._set_status("LIVE SYNC AKTIV", online=True)
+        self._set_status(tr("LIVE SYNC AKTIV"), online=True)
         self.append_log("Live Sync gestartet – Änderungen werden automatisch geladen.")
-        self.toast("Live Sync aktiv")
+        self.toast(tr("Live Sync aktiv"))
         process = self.sync_process
 
         def read_output() -> None:
@@ -909,9 +1013,9 @@ class StudioWindow(Adw.ApplicationWindow):
 
     def _sync_finished(self, exit_code: int) -> bool:
         self.sync_process = None
-        self.sync_button.set_label("Live Sync starten")
+        self.sync_button.set_label(tr("Live Sync starten"))
         self.launch_button.set_sensitive(True)
-        self._set_status("DISCORD OFFLINE", online=False)
+        self._set_status(tr("DISCORD OFFLINE"), online=False)
         self.append_log(f"Live Sync beendet (Code {exit_code}).")
         return False
 
@@ -919,10 +1023,9 @@ class StudioWindow(Adw.ApplicationWindow):
         def finished(code: int, output: str) -> None:
             if code == 0:
                 scripts = [line for line in output.splitlines() if line and not line.startswith(("[dlua", "(keine Skripte"))]
-                suffix = "" if len(scripts) == 1 else "E"
-                self._set_status("DISCORD VERBUNDEN" if not scripts else f"{len(scripts)} SKRIPT{suffix} GELADEN", online=True)
+                self._set_status(tr("DISCORD VERBUNDEN") if not scripts else tr("Geladene Skripte: {count}", count=len(scripts)), online=True)
             else:
-                self._set_status("DISCORD OFFLINE", online=False)
+                self._set_status(tr("DISCORD OFFLINE"), online=False)
                 if not silent:
                     self.append_log("Keine dLua-Verbindung. Starte Discord über die Schaltfläche oben.")
         self.run_command(["list"], None, finished, log_output=False)

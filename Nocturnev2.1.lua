@@ -498,7 +498,7 @@ html[data-dlua-nocturne] .nc-pin-menu-action:disabled {
 
 -- Keep the marketplace theme self-contained. JS interop handles async DOM/storage.
 local mount_pins = js.new(window.Function, "api", [====[
-// Embedded in discord_clean.lua. Only the public DOM and a dedicated local
+// Embedded in Nocturnev2.1.lua. Only the public DOM and a dedicated local
 // IndexedDB store are used; Discord's server order/account settings aren't changed.
 return (() => {
   const NAV = 'nav[class*="guilds_"]';

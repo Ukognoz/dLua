@@ -4,6 +4,7 @@ from pathlib import Path
 import runpy
 import sys
 import tempfile
+import traceback
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -48,10 +49,37 @@ def activate(app):
             window.always_row.set_active(False)
             assert not module["integration_enabled"]()
             assert not (root / "data/applications/discord.desktop").exists()
+            entry = window.market_cards[0]
+            assert entry["target"].name == "Nocturnev2.1.lua"
+            entry["install"].emit("clicked")
+            assert entry["target"].read_bytes() == entry["source"].read_bytes()
+            rgba = module["Gdk"].RGBA()
+            rgba.parse("#b4a0ff")
+            entry["color"].set_rgba(rgba)
+            assert window._color_hex(entry["color"]) == "#b4a0ff"
+            commands = []
+            def command(args, notice, callback):
+                commands.append(args)
+                callback(0, "")
+            window.run_command = command
+            window.on_accent_apply(entry)
+            assert commands == [["accent", "#b4a0ff"]]
+            entry["edit"].emit("clicked")
+            window.buffer.insert_at_cursor("-- unsaved")
+            window.on_accent_apply(entry)
+            assert len(commands) == 1
+            window.save_current(silent=True)
+            window.on_accent_apply(entry, reset=True)
+            assert commands[-1] == ["accent", "reset"]
+            assert window._color_hex(entry["color"]) == "#8ddbbf"
+            window.language_row.set_selected(0)
+            window.language_row.set_selected(3)
+            assert module["read_settings"]()["language"] == "ja"
             window.workspace.set_visible_child_name(os.environ.get("DLUA_TEST_VIEW", "settings"))
-            print("PASS: per-script selection persists, defaults off, global opt-in round trip")
+            print("PASS: opt-ins, renamed marketplace download, color preview/apply/reset, unsaved guard, language setting")
             GLib.timeout_add(300, capture)
         except Exception as error:
+            traceback.print_exc()
             failures.append(error)
             app.quit()
         return False
@@ -65,8 +93,9 @@ def activate(app):
                 paintable.snapshot(snapshot, window.get_width(), window.get_height())
                 texture = window.get_renderer().render_texture(snapshot.to_node(), None)
                 texture.save_to_png(output)
-            assert (window.always_row if window.workspace.get_visible_child_name() == "settings"
-                    else window.auto_row).get_width() > 300
+            if window.workspace.get_visible_child_name() != "marketplace":
+                assert (window.always_row if window.workspace.get_visible_child_name() == "settings"
+                        else window.auto_row).get_width() > 300
             print("PASS: Studio settings rendered")
         except Exception as error:
             failures.append(error)

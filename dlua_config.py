@@ -6,6 +6,7 @@ import contextlib
 import fcntl
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -20,6 +21,7 @@ SCRIPTS = CONFIG / "scripts"
 APP_DIR = Path(__file__).resolve().parent
 SYSTEM_DATA = APP_DIR.parent.parent / "share" / "dlua"
 UPDATE_STAMP = Path("/run/dlua/reinitialize")
+NOCTURNE_FILES = ("Nocturnev2.1.lua", "discord_clean.lua")
 
 
 def asset_path(filename: str) -> Path:
@@ -83,6 +85,54 @@ def set_auto_initialize(filename: str, enabled: bool) -> None:
         names.add(filename) if enabled else names.discard(filename)
         data["auto_initialize"] = sorted(names)
         atomic_write(CONFIG / "settings.json", (json.dumps(data, indent=2) + "\n").encode())
+
+
+def set_preference(key: str, value) -> None:
+    if key == "language" and value not in {"de", "en", "pl", "ja", "fr"}:
+        raise ValueError("Unsupported language")
+    if key == "nocturne_accent" and value is not None:
+        value = normalize_accent(value)
+    if key not in {"language", "nocturne_accent"}:
+        raise ValueError("Unknown preference")
+    with settings_lock():
+        data = read_settings()
+        data[key] = value
+        atomic_write(CONFIG / "settings.json", (json.dumps(data, indent=2) + "\n").encode())
+
+
+def normalize_accent(value: str) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        raise ValueError("Use a color in #RRGGBB format")
+    return value.lower()
+
+
+def accent_palette(value: str) -> dict:
+    color = normalize_accent(value)
+    rgb = tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+    def mix(background, amount):
+        return "#" + "".join(f"{round(c * (1 - amount) + b * amount):02x}"
+                             for c, b in zip(rgb, background))
+    return {"accent": color, "hover": mix((255, 255, 255), .35),
+            "solid": mix((12, 15, 19), .62), "selected": mix((20, 25, 31), .82),
+            "rgb": ", ".join(str(c) for c in rgb)}
+
+
+def customize_nocturne(code: str, color: str | None) -> str:
+    """Change only the theme's CSS block in memory; preserve the user's Lua file."""
+    if not color:
+        return code
+    palette = accent_palette(color)
+    start = code.find("dlua:css([=[")
+    end = code.find("]=])", start)
+    if start < 0 or end < 0:
+        return code
+    css = code[start:end]
+    for variable, key in (("accent", "accent"), ("accent-hover", "hover"),
+                          ("solid", "solid"), ("selected", "selected")):
+        css = re.sub(r"(--nc-" + variable + r"\s*:\s*)[^;]+;",
+                     lambda match: match[1] + palette[key] + ";", css)
+    css = re.sub(r"rgba\(141,\s*219,\s*191,", "rgba(" + palette["rgb"] + ",", css)
+    return code[:start] + css + code[end:]
 
 
 def integration_enabled() -> bool:

@@ -24,6 +24,8 @@ from pathlib import Path
 
 from dlua_config import read_settings, set_auto_initialize, set_integration, integration_enabled
 from dlua_config import asset_path, update_generation
+from dlua_config import customize_nocturne, set_preference
+from dlua_config import NOCTURNE_FILES
 
 try:
     import websockets
@@ -169,6 +171,8 @@ async def session():
 async def run_file(cdp, path: Path, only_if_missing=False):
     name = path.stem
     code = path.read_text(encoding="utf-8")
+    if path.name in NOCTURNE_FILES:
+        code = customize_nocturne(code, read_settings().get("nocturne_accent"))
     try:
         expression = f"window.__dlua.run({json.dumps(name)}, {json.dumps(code)})"
         if only_if_missing:
@@ -361,6 +365,19 @@ async def cmd_run(file):
     sys.exit(0 if ok else 1)
 
 
+async def cmd_accent(color):
+    set_preference("nocturne_accent", None if color == "reset" else color)
+    print("[dlua] Akzentfarbe gespeichert.", flush=True)
+    if not any((SCRIPTS / name).is_file() for name in NOCTURNE_FILES) or not port_open():
+        return
+    async with session() as cdp:
+        for name in NOCTURNE_FILES:
+            path = SCRIPTS / name
+            if path.is_file() and await cdp.eval(f"!!window.__dlua.scripts[{json.dumps(path.stem)}]"):
+                if not await run_file(cdp, path):
+                    raise RuntimeError("Farbe gespeichert, aber Theme konnte nicht neu geladen werden.")
+
+
 async def cmd_unload(name):
     async with session() as cdp:
         done = await cdp.eval(f"window.__dlua.unload({json.dumps(name)})")
@@ -444,6 +461,8 @@ def main():
     p.add_argument("state", choices=["on", "off"])
     p = sub.add_parser("integration", help="Discord-Anwendungsstarter über dLua starten")
     p.add_argument("state", choices=["on", "off", "status"])
+    p = sub.add_parser("accent", help="Nocturne-Akzentfarbe speichern und aktives Theme aktualisieren")
+    p.add_argument("color", help="#RRGGBB oder reset")
     sub.add_parser("list", help="geladene Skripte anzeigen")
     p = sub.add_parser("run", help="eine Lua-Datei injizieren (für Kate)")
     p.add_argument("file")
@@ -458,6 +477,8 @@ def main():
             cmd_launch()
         elif a.cmd == "auto-watch":
             asyncio.run(cmd_auto_watch())
+        elif a.cmd == "accent":
+            asyncio.run(cmd_accent(a.color))
         elif a.cmd == "discord-launch":
             command = a.command[1:] if a.command[:1] == ["--"] else a.command
             if not command:
@@ -490,7 +511,7 @@ def main():
             asyncio.run(cmd_unload(a.name))
         elif a.cmd == "eval":
             asyncio.run(cmd_eval(a.code))
-    except (OSError, asyncio.TimeoutError, ValueError) as e:
+    except (OSError, asyncio.TimeoutError, ValueError, RuntimeError, WebSocketException) as e:
         sys.exit(f"[dlua] {e}")
     except KeyboardInterrupt:
         pass
