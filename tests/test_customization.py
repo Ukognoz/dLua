@@ -48,6 +48,17 @@ class CustomizationTest(unittest.TestCase):
         with patch.object(i18n, "CATALOG", {"Hallo {name}": "Hello {wrong}"}):
             self.assertEqual(i18n.tr("Hallo {name}", name="Ada"), "Hallo Ada")
 
+    def test_apply_preferences_validates_all_values_before_writing(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(config, "CONFIG", Path(directory)):
+            config.set_preferences({"language": "de", "display_backend": "auto"})
+            before = config.read_settings()
+            with self.assertRaises(ValueError):
+                config.set_preferences({"language": "fr", "display_backend": "invalid"})
+            self.assertEqual(config.read_settings(), before)
+            config.set_preferences({"language": "fr", "display_backend": "x11"})
+            self.assertEqual(config.read_settings()["language"], "fr")
+            self.assertEqual(config.read_settings()["display_backend"], "x11")
+
     def test_accent_changes_palette_only_and_reset_restores_source(self):
         path = ROOT / "Nocturnev2.1.lua"
         source = path.read_text()

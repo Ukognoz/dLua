@@ -92,7 +92,6 @@
   "Skriptliste aktualisieren": "Refresh script list",
   "Speichern": "Save",
   "Sprache": "Language",
-  "Sprache gespeichert. Studio neu öffnen, um sie anzuwenden.": "Language saved. Reopen Studio to apply it.",
   "Standardfarbe": "Default color",
   "Startet Discord mit dLua und lädt gespeicherte Skriptänderungen automatisch": "Starts Discord with dLua and automatically reloads saved script changes",
   "Startintegration konnte nicht geändert werden – siehe Aktivität": "Could not change startup integration — see Activity",
@@ -101,7 +100,6 @@
   "Theme installiert": "Theme installed",
   "Verbindung prüfen": "Check connection",
   "Vorschau sofort · Übernehmen aktualisiert ein bereits geladenes Theme.": "Instant preview · Apply updates an already loaded theme.",
-  "Wird beim nächsten Start von Studio angewendet.": "Applies the next time Studio starts.",
   "dLua Studio": "dLua Studio",
   "dLua-Kommando nicht gefunden": "dLua command not found",
   "z. B. clean-discord": "e.g. clean-discord",
@@ -125,5 +123,10 @@
   "Discord-Anzeige": "Discord display",
   "Automatisch": "Automatic",
   "Automatisch, Wayland oder X11. Gilt nach vollständigem Neustart von Discord.": "Automatic, Wayland or X11. Applies after fully restarting Discord.",
-  "Anzeige gespeichert. Discord vollständig schließen und mit dLua neu starten.": "Display setting saved. Quit Discord completely and restart it with dLua."
+  "Anzeige gespeichert. Discord vollständig schließen und mit dLua neu starten.": "Display setting saved. Quit Discord completely and restart it with dLua.",
+  "Anwenden": "Apply",
+  "Einstellungen übernehmen": "Apply settings",
+  "Einstellungen angewendet": "Settings applied",
+  "Wird mit Anwenden sofort umgestellt.": "Changes immediately when you click Apply.",
+  "Sprache sofort ändern. Discord-Anzeige gilt beim nächsten Discord-Start.": "Change language immediately. Discord display applies on its next start."
 }

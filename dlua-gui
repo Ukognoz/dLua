@@ -20,7 +20,9 @@ from typing import Callable
 from dlua_config import read_settings, set_auto_initialize, integration_enabled, set_integration
 from dlua_config import asset_path
 from dlua_config import set_preference, accent_palette, NOCTURNE_FILES
-from dlua_i18n import tr, LANGUAGES, LANGUAGE
+from dlua_i18n import tr, LANGUAGES
+import dlua_i18n as i18n
+from dlua_config import set_preferences
 
 try:
     import gi
@@ -158,6 +160,7 @@ class StudioWindow(Adw.ApplicationWindow):
         self.current_path: Path | None = None
         self.loading_document = False
         self.updating_preferences = False
+        self.updating_settings = False
         self.dirty = False
         self.sync_process: subprocess.Popen[str] | None = None
         self.rows: dict[Path, Gtk.ListBoxRow] = {}
@@ -391,9 +394,9 @@ class StudioWindow(Adw.ApplicationWindow):
         page = Adw.PreferencesPage()
         language_group = Adw.PreferencesGroup(title=tr("Sprache"))
         self.language_row = Adw.ComboRow(title=tr("Studio-Sprache"),
-            subtitle=tr("Wird beim nächsten Start von Studio angewendet."),
+            subtitle=tr("Wird mit Anwenden sofort umgestellt."),
             model=Gtk.StringList.new(list(LANGUAGES.values())))
-        self.language_row.set_selected(list(LANGUAGES).index(LANGUAGE))
+        self.language_row.set_selected(list(LANGUAGES).index(i18n.LANGUAGE))
         self.language_row.connect("notify::selected", self.on_language_changed)
         language_group.add(self.language_row)
         page.add(language_group)
@@ -435,23 +438,94 @@ class StudioWindow(Adw.ApplicationWindow):
         detail.set_subtitle_lines(0)
         group.add(detail)
         page.add(group)
+        apply_group = Adw.PreferencesGroup()
+        apply_row = Adw.ActionRow(title=tr("Einstellungen übernehmen"),
+            subtitle=tr("Sprache sofort ändern. Discord-Anzeige gilt beim nächsten Discord-Start."))
+        self.apply_button = Gtk.Button(label=tr("Anwenden"), valign=Gtk.Align.CENTER, sensitive=False)
+        self.apply_button.add_css_class("suggested-action")
+        self.apply_button.connect("clicked", self.on_apply_settings)
+        apply_row.add_suffix(self.apply_button)
+        apply_group.add(apply_row)
+        page.add(apply_group)
+        self.applied_settings = (i18n.LANGUAGE, backend, integration_enabled())
         return page
 
     def on_language_changed(self, row, _property):
-        try:
-            set_preference("language", list(LANGUAGES)[row.get_selected()])
-            self.toast(tr("Sprache gespeichert. Studio neu öffnen, um sie anzuwenden."))
-        except (OSError, ValueError) as error:
-            self.append_log(str(error))
-            self.toast(tr("Einstellung konnte nicht gespeichert werden"))
+        self._settings_changed()
 
     def on_display_changed(self, row, _property):
+        self._settings_changed()
+
+    def _selected_settings(self):
+        return (list(LANGUAGES)[self.language_row.get_selected()],
+                ("auto", "wayland", "x11")[self.display_row.get_selected()],
+                self.always_row.get_active())
+
+    def _settings_changed(self):
+        if not self.updating_settings:
+            self.apply_button.set_sensitive(self._selected_settings() != self.applied_settings)
+
+    def on_apply_settings(self, _button):
+        language, backend, always = self._selected_settings()
+        previous_integration = integration_enabled()
         try:
-            set_preference("display_backend", ("auto", "wayland", "x11")[row.get_selected()])
-            self.toast(tr("Anzeige gespeichert. Discord vollständig schließen und mit dLua neu starten."))
+            if always != previous_integration:
+                set_integration(always, self.cli)
+            set_preferences({"language": language, "display_backend": backend})
         except (OSError, ValueError) as error:
+            if integration_enabled() != previous_integration:
+                try:
+                    set_integration(previous_integration, self.cli)
+                except (OSError, ValueError) as rollback_error:
+                    self.append_log(str(rollback_error))
             self.append_log(str(error))
             self.toast(tr("Einstellung konnte nicht gespeichert werden"))
+            return
+        if language != i18n.LANGUAGE:
+            self._translate_interface(language)
+        self.applied_settings = (language, backend, always)
+        self.apply_button.set_sensitive(False)
+        self.toast(tr("Einstellungen angewendet"))
+
+    def _translate_interface(self, language):
+        # Update labels in place: editor undo history, selection, scroll position,
+        # ongoing commands, color preview and Live Sync retain the same objects.
+        old_texts = {i18n.tr(key): key for key in i18n.load_catalog("de")}
+        i18n.set_language(language)
+        widgets, pending = [], [self]
+        while pending:
+            widget = pending.pop()
+            widgets.append(widget)
+            child = widget.get_first_child()
+            while child is not None:
+                pending.append(child)
+                child = child.get_next_sibling()
+        self.updating_settings = True
+        try:
+            for widget in widgets:
+                for name in ("label", "title", "subtitle", "description", "placeholder-text", "tooltip-text"):
+                    if widget.find_property(name) is not None:
+                        value = widget.get_property(name)
+                        if isinstance(value, str) and value in old_texts:
+                            widget.set_property(name, tr(old_texts[value]))
+            for name, title in (("editor", "Editor"), ("marketplace", "Marketplace"), ("settings", "Einstellungen")):
+                self.workspace.get_page(self.workspace.get_child_by_name(name)).set_title(tr(title))
+            selected = self.display_row.get_selected()
+            self.display_row.set_model(Gtk.StringList.new([tr("Automatisch"), "Wayland", "X11 / XWayland"]))
+            self.display_row.set_selected(selected)
+            if self.current_path and self.dirty:
+                self.editor_title.set_text(tr("{name} • Ungespeichert", name=self.current_path.name))
+            for path, row in self.rows.items():
+                row.get_child().get_last_child().set_text(self._file_metadata(path))
+            for entry in self.market_cards:
+                item = entry["item"]
+                entry["kicker"].set_text(tr("{category} / V{version} / VON {author}",
+                    category=tr(item["category"]).upper(), version=item["version"], author=item["author"].upper()))
+            self.refresh_marketplace()
+            if getattr(self, "loaded_script_count", 0):
+                self.status_label.set_text(tr("Geladene Skripte: {count}", count=self.loaded_script_count))
+        finally:
+            self.updating_settings = False
 
     def on_auto_initialize(self, row: Adw.SwitchRow, _property) -> None:
         if self.updating_preferences or self.current_path is None:
@@ -470,20 +544,7 @@ class StudioWindow(Adw.ApplicationWindow):
         self.toast(tr("Automatisches Laden aktiviert") if enabled else tr("Automatisches Laden deaktiviert"))
 
     def on_always_discord(self, row: Adw.SwitchRow, _property) -> None:
-        if self.updating_preferences:
-            return
-        enabled = row.get_active()
-        try:
-            set_integration(enabled, self.cli)
-        except (OSError, ValueError) as error:
-            self.updating_preferences = True
-            row.set_active(integration_enabled())
-            self.updating_preferences = False
-            self.append_log(f"Discord-Startintegration fehlgeschlagen: {error}")
-            self.toast(tr("Startintegration konnte nicht geändert werden – siehe Aktivität"))
-            return
-        self.append_log("Always use dLua Discord: " + ("an" if enabled else "aus"))
-        self.toast(tr("Discord startet künftig mit dLua") if enabled else tr("Bisheriger Discord-Starter wiederhergestellt"))
+        self._settings_changed()
 
     def _make_marketplace(self) -> Gtk.Widget:
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
@@ -538,7 +599,7 @@ class StudioWindow(Adw.ApplicationWindow):
             for button in (install, run, edit):
                 actions.append(button)
             entry = dict(item=item, source=base / item["file"], target=SCRIPTS / item["file"],
-                         status=status, install=install, run=run, edit=edit)
+                         status=status, install=install, run=run, edit=edit, kicker=kicker)
             if item["id"] == "nocturne":
                 card.insert_child_after(self._accent_controls(entry, preview), preview)
             install.connect("clicked", lambda _, e=entry: self.on_market_install(e))
@@ -1042,8 +1103,10 @@ class StudioWindow(Adw.ApplicationWindow):
         def finished(code: int, output: str) -> None:
             if code == 0:
                 scripts = [line for line in output.splitlines() if line and not line.startswith(("[dlua", "(keine Skripte"))]
+                self.loaded_script_count = len(scripts)
                 self._set_status(tr("DISCORD VERBUNDEN") if not scripts else tr("Geladene Skripte: {count}", count=len(scripts)), online=True)
             else:
+                self.loaded_script_count = 0
                 self._set_status(tr("DISCORD OFFLINE"), online=False)
                 if not silent:
                     self.append_log("Keine dLua-Verbindung. Starte Discord über die Schaltfläche oben.")

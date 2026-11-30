@@ -36,6 +36,14 @@ LANGUAGE = preferred_language()
 CATALOG = load_catalog(LANGUAGE)
 
 
+def set_language(language):
+    global LANGUAGE, CATALOG
+    if language not in LANGUAGES:
+        raise ValueError("Unsupported language")
+    CATALOG = load_catalog(language)
+    LANGUAGE = language
+
+
 def tr(message, **values):
     translated = CATALOG.get(message, message)
     if not values:

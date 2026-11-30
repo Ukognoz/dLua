@@ -93,7 +93,7 @@ sonst wird ein vorhandener Wayland-Socket bevorzugt. Ohne Wayland-Socket wird be
 gesetztem `DISPLAY` auf X11 zurückgegriffen. Das ist eine Erkennung beim Start,
 kein automatischer Neustart bei einem späteren Grafikfehler.
 
-Manuelle Auswahl gilt nach vollständigem Beenden von Discord und erneutem Start
+Die Auswahl mit **Anwenden** speichern. Sie gilt nach vollständigem Beenden von Discord und erneutem Start
 über dLua. Fehlt der gewählte Displayserver, meldet dLua dies vor dem Beenden
 einer bestehenden Instanz. Zum einmaligen Überschreiben:
 
@@ -169,8 +169,12 @@ Diagnosen des Hintergrundladers: `$XDG_DATA_HOME/dlua/auto-initialize.log`
 ### Studio-Sprachen
 
 Unter **Einstellungen → Studio-Sprache** stehen Deutsch, Englisch, Polnisch,
-Japanisch und Französisch zur Auswahl. Die Auswahl wird gespeichert und beim
-nächsten Start von Studio angewendet; ohne Auswahl wird die Systemsprache genutzt
+Japanisch und Französisch zur Auswahl. **Anwenden** speichert die Einstellungen
+und stellt die Studio-Oberfläche sofort um. Editorinhalt, ungespeicherte Änderungen,
+Protokoll und laufender Live Sync bleiben erhalten. Auch die Startintegration und
+Discord-Anzeige werden erst mit **Anwenden** gespeichert. Ein Wechsel zwischen
+Wayland und X11 erfordert weiterhin einen Neustart von Discord, nicht von Studio.
+Ohne Sprachauswahl wird die Systemsprache genutzt
 (Englisch bei nicht unterstützten Sprachen). Die UTF-8-Sprachdateien liegen unter
 `locales/de.json`, `en.json`, `pl.json`, `ja.json` und `fr.json`. `ja` ist der
 Sprachcode für Japanisch. Fehlende Übersetzungen fallen auf den deutschen Quelltext

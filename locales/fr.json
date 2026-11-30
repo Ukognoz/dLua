@@ -92,7 +92,6 @@
   "Skriptliste aktualisieren": "Actualiser la liste des scripts",
   "Speichern": "Enregistrer",
   "Sprache": "Langue",
-  "Sprache gespeichert. Studio neu öffnen, um sie anzuwenden.": "Langue enregistrée. Rouvrez Studio pour l’appliquer.",
   "Standardfarbe": "Couleur par défaut",
   "Startet Discord mit dLua und lädt gespeicherte Skriptänderungen automatisch": "Démarre Discord avec dLua et recharge automatiquement les modifications enregistrées",
   "Startintegration konnte nicht geändert werden – siehe Aktivität": "Impossible de modifier l’intégration au démarrage — consultez l’activité",
@@ -101,7 +100,6 @@
   "Theme installiert": "Thème installé",
   "Verbindung prüfen": "Vérifier la connexion",
   "Vorschau sofort · Übernehmen aktualisiert ein bereits geladenes Theme.": "Aperçu immédiat · Appliquer actualise un thème déjà chargé.",
-  "Wird beim nächsten Start von Studio angewendet.": "Prend effet au prochain démarrage de Studio.",
   "dLua Studio": "dLua Studio",
   "dLua-Kommando nicht gefunden": "Commande dLua introuvable",
   "z. B. clean-discord": "p. ex. clean-discord",
@@ -125,5 +123,10 @@
   "Discord-Anzeige": "Affichage de Discord",
   "Automatisch": "Automatique",
   "Automatisch, Wayland oder X11. Gilt nach vollständigem Neustart von Discord.": "Automatique, Wayland ou X11. Prend effet après un redémarrage complet de Discord.",
-  "Anzeige gespeichert. Discord vollständig schließen und mit dLua neu starten.": "Affichage enregistré. Fermez complètement Discord et redémarrez-le avec dLua."
+  "Anzeige gespeichert. Discord vollständig schließen und mit dLua neu starten.": "Affichage enregistré. Fermez complètement Discord et redémarrez-le avec dLua.",
+  "Anwenden": "Appliquer",
+  "Einstellungen übernehmen": "Appliquer les paramètres",
+  "Einstellungen angewendet": "Paramètres appliqués",
+  "Wird mit Anwenden sofort umgestellt.": "Change immédiatement en cliquant sur Appliquer.",
+  "Sprache sofort ändern. Discord-Anzeige gilt beim nächsten Discord-Start.": "La langue change immédiatement. L’affichage de Discord s’applique à son prochain démarrage."
 }

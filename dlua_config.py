@@ -88,6 +88,18 @@ def set_auto_initialize(filename: str, enabled: bool) -> None:
 
 
 def set_preference(key: str, value) -> None:
+    set_preferences({key: value})
+
+
+def set_preferences(values: dict) -> None:
+    values = {key: validate_preference(key, value) for key, value in values.items()}
+    with settings_lock():
+        data = read_settings()
+        data.update(values)
+        atomic_write(CONFIG / "settings.json", (json.dumps(data, indent=2) + "\n").encode())
+
+
+def validate_preference(key: str, value):
     if key == "language" and value not in {"de", "en", "pl", "ja", "fr"}:
         raise ValueError("Unsupported language")
     if key == "nocturne_accent" and value is not None:
@@ -96,10 +108,7 @@ def set_preference(key: str, value) -> None:
         raise ValueError("Display backend must be auto, wayland or x11")
     if key not in {"language", "nocturne_accent", "display_backend"}:
         raise ValueError("Unknown preference")
-    with settings_lock():
-        data = read_settings()
-        data[key] = value
-        atomic_write(CONFIG / "settings.json", (json.dumps(data, indent=2) + "\n").encode())
+    return value
 
 
 def discord_display_flags(command: list[str]) -> list[str]:

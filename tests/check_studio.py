@@ -5,6 +5,7 @@ import runpy
 import sys
 import tempfile
 import traceback
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -50,8 +51,12 @@ def activate(app):
             window.script_list.select_row(window.rows[scripts / "one.lua"])
             assert window.auto_row.get_active()
             window.always_row.set_active(True)
+            assert not module["integration_enabled"]()
+            window.apply_button.emit("clicked")
             assert module["integration_enabled"]()
             window.always_row.set_active(False)
+            assert module["integration_enabled"]()
+            window.apply_button.emit("clicked")
             assert not module["integration_enabled"]()
             assert not (root / "data/applications/discord.desktop").exists()
             entry = window.market_cards[0]
@@ -79,13 +84,49 @@ def activate(app):
             assert window._color_hex(entry["color"]) == "#8ddbbf"
             window.language_row.set_selected(0)
             window.language_row.set_selected(3)
-            assert module["read_settings"]()["language"] == "ja"
             window.display_row.set_selected(2)
+            # A settings write failure rolls back the launcher and keeps the UI language.
+            window.always_row.set_active(True)
+            settings_before = module["read_settings"]()
+            title_before = window.language_row.get_title()
+            def fail_save(_values):
+                raise OSError("simulated settings write failure")
+            with patch.dict(Window.on_apply_settings.__globals__, {"set_preferences": fail_save}):
+                window.apply_button.emit("clicked")
+            assert module["read_settings"]() == settings_before
+            assert not module["integration_enabled"]()
+            assert window.language_row.get_title() == title_before
+            assert window.apply_button.get_sensitive()
+            window.always_row.set_active(False)
+            # Applying a language must preserve unsaved text, undo history and worker identity.
+            window.buffer.insert_at_cursor("-- keep this unsaved")
+            before_buffer, before_log = window.buffer, window.log_buffer
+            before_text = window.buffer.get_text(*window.buffer.get_bounds(), True)
+            before_disk = window.current_path.read_bytes()
+            sentinel = object()
+            window.sync_process = sentinel
+            window.apply_button.emit("clicked")
+            assert module["read_settings"]()["language"] == "ja"
             assert module["read_settings"]()["display_backend"] == "x11"
+            assert window.language_row.get_title() == "Studio の言語"
+            assert window.apply_button.get_label() == "適用"
+            assert not window.apply_button.get_sensitive()
+            assert window.buffer is before_buffer and window.log_buffer is before_log
+            assert window.buffer.get_text(*window.buffer.get_bounds(), True) == before_text
+            assert window.current_path.read_bytes() == before_disk and window.dirty
+            assert window.sync_process is sentinel
+            # A second live change must translate the existing interface again.
+            window.language_row.set_selected(1)
+            window.apply_button.emit("clicked")
+            assert window.language_row.get_title() == "Studio language"
+            assert window.apply_button.get_label() == "Apply"
+            assert window.buffer is before_buffer and window.dirty
+            window.sync_process = None
             window.display_row.set_selected(0)
+            window.apply_button.emit("clicked")
             assert module["read_settings"]()["display_backend"] == "auto"
             window.workspace.set_visible_child_name(os.environ.get("DLUA_TEST_VIEW", "settings"))
-            print("PASS: opt-ins, renamed marketplace download, color preview/apply/reset, unsaved guard, language setting")
+            print("PASS: opt-ins, colors, staged settings, live translation twice, unsaved buffer and worker preservation")
             GLib.timeout_add(300, capture)
         except Exception as error:
             traceback.print_exc()
