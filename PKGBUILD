@@ -1,7 +1,7 @@
 # Maintainer: Ukognoz
 pkgname=dlua
-pkgver=0.2.0
-pkgrel=1
+pkgver=0.1.0
+pkgrel=2
 pkgdesc='Lua scripting workspace and opt-in theme loader for Discord'
 arch=('any')
 url='https://github.com/Ukognoz/dLua'
@@ -15,20 +15,21 @@ optdepends=('discord: Discord client'
 conflicts=('dlua-git')
 options=('!strip')
 _fengari_ver=0.1.4
-source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz"
+_commit=00ec9feacc0a30268cf9c9a6df88f19cf6ceabd3
+source=("${pkgname}-${_commit}.tar.gz::${url}/archive/${_commit}.tar.gz"
         "https://registry.npmjs.org/fengari-web/-/fengari-web-${_fengari_ver}.tgz")
-sha256sums=('5d7fc9e6ad2a3e36b31259e3f51c3b3c8e63d114c93e6cd000d8d099542b3452'
+sha256sums=('757de46b0c103682f5f47fdb1c28b1a2f591ed5e23d49f1393812fda34a0dd9a'
             'ad9dc3038acf2e2ca0d25ceebcb1607aea4e21892b7bf2b529cf54426f205fdb')
 
 check() {
-  cd "$srcdir/dLua-$pkgver"
+  cd "$srcdir/dLua-$_commit"
   python -m unittest discover -s tests -v
   desktop-file-validate packaging/dlua-studio.desktop
   bash -n packaging/dlua-update-hook
 }
 
 package() {
-  cd "$srcdir/dLua-$pkgver"
+  cd "$srcdir/dLua-$_commit"
   install -Dm755 dlua "$pkgdir/usr/lib/dlua/dlua"
   install -Dm755 dlua-gui "$pkgdir/usr/lib/dlua/dlua-gui"
   install -Dm644 dlua_config.py "$pkgdir/usr/lib/dlua/dlua_config.py"
