@@ -14,9 +14,29 @@ Bis zum ersten Release bleibt die Projektversion **0.1.0**. Vorabänderungen
 werden durch feste Git-Commits und Paketrevisionen (`pkgrel`) unterschieden.
 Neue Versionsnummern folgen erst mit Updates nach dem ersten Release.
 
-Das Paket heißt `dlua`. `PKGBUILD` und die daraus erzeugte `.SRCINFO` liegen im
-Repository. Das ist die Vorbereitung für das AUR; eine Veröffentlichung dort
-erfolgt separat. Im ausgecheckten Repository:
+Das Paket heißt `dlua`. Es ist über [GitHub Releases](https://github.com/Ukognoz/dLua/releases/tag/v0.1.0-5)
+als Build-Paket verfügbar. Eine Veröffentlichung im AUR ist noch nicht erfolgt.
+Für Arch Linux und CachyOS zuerst die Build-Werkzeuge installieren:
+
+```bash
+sudo pacman -S --needed base-devel
+```
+
+Danach das Build-Paket herunterladen, entpacken und als normaler Benutzer bauen:
+
+```bash
+curl -fLO https://github.com/Ukognoz/dLua/releases/download/v0.1.0-5/dlua-0.1.0-5-build.tar.gz
+tar -xzf dlua-0.1.0-5-build.tar.gz
+cd dlua-0.1.0-5
+makepkg -si
+```
+
+`makepkg` lädt den festgelegten Quellcode, prüft seine SHA-256-Prüfsummen,
+installiert benötigte Abhängigkeiten und bietet anschließend die Paketinstallation
+an. Den Build nicht mit `sudo` starten. Danach öffnet `dlua gui` das Studio.
+
+`PKGBUILD` und die daraus erzeugte `.SRCINFO` liegen auch direkt im Repository.
+In einem ausgecheckten Repository genügt:
 
 ```bash
 makepkg -si
