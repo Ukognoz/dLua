@@ -1,0 +1,196 @@
+# dlua – Lua-Injector für Discord (Prototyp)
+
+Spicetify-artig: Lua-Skripte laufen direkt im Discord-Renderer (DOM-Zugriff, CSS-Injection)
+und werden live nachgeladen. **dLua Studio** bietet dafür einen nativen Editor zum Verwalten,
+Laden und Entladen deiner Skripte; Kate bleibt weiterhin vollständig unterstützt.
+
+## Installation (CachyOS)
+
+```bash
+cd dlua
+chmod +x install.sh dlua
+./install.sh
+```
+
+Danach `dlua gui` ausführen oder „dLua Studio“ im Anwendungsmenü starten.
+Erkannt werden `discord`, `vesktop`, `legcord` und die Flatpaks `com.discordapp.Discord` / `dev.vencord.Vesktop`.
+Anderes Binary: `DLUA_DISCORD="mein-discord" dlua start`.
+Wenn noch kein eigenes Skript vorhanden ist, legt der Installer das mitgelieferte
+`discord_clean.lua` als Ausgangspunkt im Skriptordner an.
+
+### Discord-Neustart für dLua
+
+Discord akzeptiert Debug-Flags nur beim ersten Start. Deshalb beendet dLua beim Klick auf
+**Discord mit dLua starten** oder **Live Sync starten** eine bereits laufende Discord-Hauptinstanz
+und startet sie anschließend mit dem Debug-Port neu. Deine normale Discord-Sitzung und Anmeldung
+bleiben erhalten, offene Discord-Fenster werden dabei jedoch geschlossen und neu geöffnet.
+
+## dLua Studio
+
+```bash
+dlua gui
+```
+
+Die native GTK4-Oberfläche verwaltet Dateien aus `~/.config/dlua/scripts/` und bietet:
+
+- Lua-Editor mit Skriptbibliothek und Vorlage für neue Dateien
+- **Jetzt laden** und **Entladen** für das ausgewählte Skript
+- sichtbare Runtime-Steuerung für **Discord starten**, **Live Sync** und Verbindungsprüfung
+- Lua-Konsole für `eval` direkt im Discord-Renderer
+- Aktivitätsprotokoll und Verbindungsstatus
+
+`dlua start` und die bestehenden CLI-Befehle stehen weiterhin zur Verfügung.
+Die üblichen Aktionen – Discord starten, Live Sync, Skripte laden/entladen,
+Verbindung prüfen und Lua-Code ausführen – sind vollständig über dLua Studio erreichbar.
+
+### Automatisch mit Discord laden (Opt-in)
+
+Im Editor hat jedes Skript den Schalter **Auto-Initialize with Discord**.
+Er ist standardmäßig aus, auch für neu installierte Marketplace-Skripte.
+Eingeschaltete Skripte werden beim Start über **Discord mit dLua starten** bzw.
+`dlua launch` geladen, sobald Discord bereit ist, und nach einem Renderer-Neustart
+erneut initialisiert. Ein kleiner Hintergrundprozess wartet auf Discord; Studio
+muss dafür nicht geöffnet bleiben. Er endet nach dem Schließen von Discord
+nach etwa 30 Sekunden ohne Verbindung (beim ersten Start nach 120 Sekunden).
+
+Die Auswahl liegt in `$XDG_CONFIG_HOME/dlua/settings.json`
+(standardmäßig `~/.config/dlua/settings.json`). Das Ausschalten entlädt ein bereits
+laufendes Skript nicht; dafür gibt es **Entladen**. Ein manuell entladenes Skript
+wird in derselben Renderer-Sitzung nicht ständig wieder eingeschaltet.
+**Live Sync** bleibt ein ausdrücklich gestarteter Entwicklungsmodus und lädt
+weiterhin **alle** Skripte aus dem Skriptordner bei Änderungen.
+
+Unter **Einstellungen → Always use dLua Discord** lässt sich der normale
+Discord-Anwendungsstarter auf dLua umstellen. Auch Discord-Links werden über
+diesen Starter weitergereicht. Diese Einstellung ist anfangs aus und startet
+Discord beim Umschalten nicht neu; sie gilt für den nächsten Aufruf.
+
+Die Integration erstellt ausschließlich einen benutzerspezifischen Desktop-Eintrag
+und einen Shell-Starter unter `$XDG_DATA_HOME/dlua/integration/`. Discords Programmdateien
+und systemweite Starter werden nicht geändert. Ein vorhandener persönlicher Starter
+wird gesichert und beim Ausschalten unverändert wiederhergestellt. Wurde der von dLua
+erzeugte Eintrag zwischenzeitlich von Hand geändert, bricht das Ausschalten mit einem
+Hinweis ab, statt diese Änderungen zu überschreiben. Die Sicherungsdaten stehen in
+`~/.config/dlua/discord-integration.json` (bzw. unter `$XDG_CONFIG_HOME`).
+
+Direkte Terminal-Aufrufe wie `/usr/bin/discord` umgehen den Desktop-Starter;
+verwende dort `dlua launch`. Vor dem Deinstallieren von dLua die Integration
+im Studio oder mit `dlua integration off` ausschalten.
+Diagnosen des Hintergrundladers: `$XDG_DATA_HOME/dlua/auto-initialize.log`
+(standardmäßig `~/.local/share/dlua/auto-initialize.log`).
+
+## Clean Discord · Nocturne
+
+### Marketplace in Studio
+
+Oben in Studio zwischen **Editor** und **Marketplace** wechseln. Der lokal
+mitgelieferte Katalog enthält Nocturne v2.1 mit einer schematischen Vorschau.
+**Installieren** legt die Datei im aktiven Skriptordner ab; **In Discord laden**
+führt sie aus. Bei aktivem Live Sync erfolgt das Laden bereits nach der Installation.
+**Im Editor öffnen** erlaubt eigene Anpassungen.
+
+Abweichende lokale Versionen werden vor einem bestätigten Update unter
+~/.config/dlua/backups/ gesichert. Der Marketplace benötigt weder Konto noch Server.
+Weitere Einträge lassen sich über die mitgelieferte marketplace.json ergänzen.
+
+Das mitgelieferte `discord_clean.lua` gestaltet Discord in Graphit mit Mint-Akzenten:
+abgesetzte Seitenleisten, klar markierte Kanäle und Direktnachrichten, ein Eingabefeld
+mit Fokusrahmen sowie abgestimmte Nachrichtenkarten, Menüs und Suchergebnisse.
+Die Abstände passen sich schmaleren Fenstern an. Schriftgröße, kompakter Chatmodus,
+Profilbilder, Rollenfarben und Statusanzeigen bleiben Discord-Einstellungen.
+
+Die Farben, Ecken und Abstände stehen oben im CSS-Block des Lua-Skripts
+(`--nc-accent`, `--nc-radius`, `--nc-gap`). Zum Anpassen die aktive Datei im
+dLua-Skriptordner bearbeiten und speichern. Live Sync lädt sie neu.
+Das Theme benötigt keine zusätzlichen Downloads und wird beim Entladen vollständig entfernt.
+
+### Server anpinnen (Nocturne 2.1)
+
+Rechtsklick auf ein Serversymbol → **Anpinnen**. Die angepinnten Server erscheinen
+am Anfang der Serverliste unter dem Home-Symbol, in der Reihenfolge des Anpinnens.
+Ein kleiner Mint-Punkt markiert Pins. Rechtsklick → **Loslösen** stellt die
+ursprüngliche Position wieder her. Die Pins werden lokal im Discord-Profil in
+der eigenen IndexedDB-Datenbank `dlua-nocturne` gespeichert, ohne Discords
+kontoweite Serverreihenfolge zu verändern.
+
+Beim Entladen verschwinden die Sortierung und Menüergänzung; beim erneuten Laden
+werden gespeicherte Pins wiederhergestellt. Serverordner behalten ihre Struktur:
+Bei sichtbaren Servern in einem Ordner wird der Ordner mit nach oben sortiert,
+der angepinnte Server steht innerhalb des Ordners zuerst.
+
+## Kate-Anbindung
+
+Kate → **Einstellungen → Kate einrichten → Externe Werkzeuge → Hinzufügen → Neues Werkzeug**
+
+**Werkzeug 1: Run in Discord**
+
+| Feld | Wert |
+|---|---|
+| Name | `Run in Discord (dlua)` |
+| Ausführbare Datei | `dlua` (ggf. `/home/DEINNAME/.local/bin/dlua`) |
+| Argumente | `run %{Document:FilePath}` |
+| Eingabe | Nichts |
+| Ausgabe | In Werkzeugansicht anzeigen |
+| Speichern | Aktuelles Dokument |
+| Tastenkürzel | z. B. `F5` |
+
+**Werkzeug 2: Unload** – gleiche Einstellungen, Argumente `unload %{Document:BaseName}`.
+
+Skripte aus `~/.config/dlua/scripts/` werden außerdem automatisch bei jedem Speichern neu geladen,
+solange `dlua start` / `dlua watch` läuft. Mit F5 kannst du auch Dateien von anderswo testen.
+`console.log`-Ausgaben und Lua-Fehler erscheinen im Kate-Ausgabebereich.
+
+## Lua-API
+
+Verfügbar sind `dlua`, `window`, `document` und die komplette fengari-`js`-Bibliothek (Lua 5.3).
+JS-Methoden werden mit **Doppelpunkt** aufgerufen.
+
+| Aufruf | Wirkung |
+|---|---|
+| `dlua:css(text)` | CSS injizieren, wird beim Entladen entfernt |
+| `dlua:log(...)` | Ausgabe nach Kate/Terminal |
+| `dlua:on_unload(fn)` | Aufräum-Callback |
+| `document:querySelector(sel)` | normales DOM |
+| `js.new(window.Foo, ...)`, `js.createproxy(...)` | JS-Interop (siehe fengari-Doku) |
+
+## Befehle
+
+```
+dlua launch          Discord mit Debug-Port starten
+dlua start           launch + watch
+dlua watch           Skriptordner live nachladen
+dlua gui             dLua Studio öffnen
+dlua run FILE        eine Datei injizieren
+dlua unload NAME     Skript entladen
+dlua list            geladene Skripte
+dlua eval 'CODE'     Lua direkt ausführen
+dlua auto-initialize discord_clean.lua on   Autoladen für dieses Skript einschalten
+dlua auto-initialize discord_clean.lua off  Autoladen ausschalten
+dlua integration on     Discord-Anwendungsstarter auf dLua umstellen
+dlua integration off    Bisherigen Discord-Starter wiederherstellen
+dlua integration status Status der Startintegration anzeigen
+```
+
+## Entwicklung und Lizenz
+
+Repository: https://github.com/Ukognoz/dLua
+
+dLua wird unter der **GNU Affero General Public License v3.0** veröffentlicht;
+der vollständige Lizenztext steht in [LICENSE](LICENSE).
+
+Die Tests laufen mit isolierten Konfigurationsverzeichnissen und starten kein echtes Discord:
+
+```bash
+python -m unittest discover -s tests -v
+python tests/check_studio.py  # optional, benötigt eine grafische Sitzung
+```
+
+## Hinweise
+
+- Das ist ein Prototyp. Discord-Updates können das Verhalten ändern.
+- Der Debug-Port (127.0.0.1:9222, änderbar mit `DLUA_PORT`) erlaubt jedem lokalen Prozess, Discord zu steuern.
+  Führe nur Skripte aus, denen du vertraust.
+- Clientmodifikationen verstoßen laut Discord-ToS gegen die Nutzungsbedingungen (wie BetterDiscord/Vencord).
+  Nutzung auf eigenes Risiko; Finger weg von Selfbot-/Automatisierungs-Skripten.
+- Entwurf im Hintergrund: Es wird nichts an Discords Dateien gepatcht (kein asar-Eingriff),
+  nach Deaktivierung der Startintegration startet Discord wieder über seinen bisherigen Starter.

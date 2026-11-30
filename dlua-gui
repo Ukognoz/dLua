@@ -1,0 +1,998 @@
+#!/usr/bin/env python3
+"""dLua Studio – native desktop GUI for the dLua script injector.
+
+The application delegates Discord communication to the existing `dlua` command,
+so terminal and GUI workflows always use the same injector implementation.
+"""
+from __future__ import annotations
+
+import os
+import json
+import shutil
+import tempfile
+import subprocess
+import sys
+import threading
+from datetime import datetime
+from pathlib import Path
+from typing import Callable
+
+from dlua_config import read_settings, set_auto_initialize, integration_enabled, set_integration
+
+try:
+    import gi
+
+    gi.require_version("Adw", "1")
+    gi.require_version("Gtk", "4.0")
+    from gi.repository import Adw, Gio, GLib, Gtk
+except (ImportError, ValueError) as error:
+    sys.exit(
+        "dLua Studio braucht GTK4 und libadwaita. "
+        "Unter Arch/CachyOS: sudo pacman -S python-gobject gtk4 libadwaita\n"
+        f"Details: {error}"
+    )
+
+
+APP_ID = "io.github.dlua.Studio"
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "dlua"
+SCRIPTS = CONFIG / "scripts"
+DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "dlua"
+
+
+def marketplace_catalog() -> tuple[Path, list[dict]]:
+    """Load bundled entries; source checkout and installed app use the same catalog."""
+    source = Path(__file__).resolve().with_name("marketplace.json")
+    catalog = source if source.is_file() else DATA / "marketplace" / "marketplace.json"
+    data = json.loads(catalog.read_text(encoding="utf-8"))
+    if data.get("version") != 1 or not isinstance(data.get("items"), list):
+        raise ValueError("Unbekanntes Katalogformat")
+    for item in data["items"]:
+        filename = item["file"]
+        if Path(filename).name != filename or not filename.endswith(".lua"):
+            raise ValueError("Ungültiger Skriptname im Katalog")
+        for key in ("name", "subtitle", "version", "author", "category", "description", "features"):
+            if not isinstance(item.get(key), str):
+                raise ValueError(f"Katalogfeld fehlt: {key}")
+    return catalog.parent, data["items"]
+
+
+def install_market_item(source: Path, target: Path) -> Path | None:
+    """Preserve local edits, then atomically publish a complete Lua file to the watcher."""
+    content = source.read_bytes()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    backup = None
+    if target.exists():
+        if target.read_bytes() == content:
+            return None
+        backups = CONFIG / "backups"
+        backups.mkdir(parents=True, exist_ok=True)
+        backup = backups / f"{target.stem}-{datetime.now():%Y%m%d-%H%M%S-%f}.lua"
+        shutil.copy2(target, backup)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".tmp", delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.chmod(0o644)
+        temporary.replace(target)
+    finally:
+        if temporary and temporary.exists():
+            temporary.unlink()
+    return backup
+TEMPLATE = """---@diagnostic disable: undefined-global
+-- dLua script – reloads automatically while Live Sync is running.
+
+dlua:css([[
+  /* Write your Discord CSS here. */
+]])
+
+dlua:log("{name} loaded")
+"""
+
+CSS = """
+@define-color dlua_bg #101218;
+@define-color dlua_surface #181b24;
+@define-color dlua_border alpha(#ffffff, .08);
+@define-color dlua_text #f3f4f8;
+@define-color dlua_muted #a9afbd;
+@define-color dlua_accent #8b7cf6;
+
+window, .background { background: @dlua_bg; color: @dlua_text; }
+headerbar { background: #141720; border-bottom: 1px solid @dlua_border; box-shadow: none; }
+.app-title { font-weight: 800; font-size: 16px; letter-spacing: .2px; }
+.app-subtitle { color: @dlua_muted; font-size: 12px; }
+.status-pill { background: alpha(#8b7cf6, .17); color: #c7c0ff; border-radius: 999px; padding: 5px 10px; font-weight: 700; font-size: 11px; }
+.status-offline { background: alpha(#ffffff, .07); color: @dlua_muted; }
+.sidebar { background: #141720; border-right: 1px solid @dlua_border; }
+.sidebar-heading { font-weight: 800; font-size: 12px; color: @dlua_muted; }
+.script-row { border-radius: 10px; margin: 2px 8px; padding: 3px; }
+.script-row:selected { background: alpha(#8b7cf6, .22); }
+.script-name { font-weight: 650; }
+.script-meta { font-size: 11px; color: @dlua_muted; }
+.editor-toolbar { background: #141720; border-bottom: 1px solid @dlua_border; padding: 10px 14px; }
+.editor-title { font-weight: 800; font-size: 14px; }
+.editor-path { color: @dlua_muted; font-size: 11px; }
+.code-editor { background: @dlua_surface; color: @dlua_text; caret-color: #ffffff; font-family: "JetBrains Mono", "Fira Code", monospace; font-size: 13px; padding: 18px; }
+.log-view { background: #0c0e13; color: #c8cedb; font-family: "JetBrains Mono", "Fira Code", monospace; font-size: 12px; padding: 12px; }
+.log-heading { color: @dlua_muted; font-size: 11px; font-weight: 800; }
+.action-button { border-radius: 9px; font-weight: 700; }
+.accent-button { background: @dlua_accent; color: white; }
+.accent-button:hover { background: #9a8dff; }
+.market-page { background: #101519; }
+.market-heading { font-size: 32px; font-weight: 800; letter-spacing: -1px; }
+.market-lead { color: #a2afba; font-size: 14px; }
+.market-card { background: #191f26; border: 1px solid alpha(#bfd5e5,.12); border-radius: 18px; padding: 24px; }
+.market-name { font-size: 28px; font-weight: 800; color: #e7edf2; }
+.market-kicker { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #8ddbbf; }
+.market-copy { color: #c1cbd3; font-size: 14px; }
+.market-install { background: #8ddbbf; color: #102a22; font-weight: 800; border-radius: 9px; }
+.market-install:hover { background: #b4ecd7; }
+.theme-preview { background: #0c0f13; border-radius: 12px; padding: 12px; }
+.preview-nav { background: #14191f; border-radius: 8px; padding: 10px; }
+.preview-chat { background: #191f26; border-radius: 8px; padding: 14px; }
+.preview-selected { color: #b4ecd7; background: #203b35; border-radius: 6px; padding: 7px; }
+.preview-line { background: #34434e; min-height: 7px; border-radius: 4px; }
+.preview-input { color: #a2afba; background: #212931; border: 1px solid alpha(#8ddbbf,.4); border-radius: 8px; padding: 10px; }
+"""
+
+
+def cli_path() -> Path:
+    """Use the adjacent command after installation, or fall back to PATH."""
+    sibling = Path(__file__).resolve().with_name("dlua")
+    if sibling.is_file():
+        return sibling
+    found = shutil.which("dlua")
+    return Path(found) if found else sibling
+
+
+class StudioWindow(Adw.ApplicationWindow):
+    def __init__(self, application: Adw.Application):
+        super().__init__(application=application, title="dLua Studio")
+        self.set_default_size(1240, 820)
+        self.set_size_request(920, 620)
+        self.cli = cli_path()
+        self.current_path: Path | None = None
+        self.loading_document = False
+        self.updating_preferences = False
+        self.dirty = False
+        self.sync_process: subprocess.Popen[str] | None = None
+        self.rows: dict[Path, Gtk.ListBoxRow] = {}
+        self._build_ui()
+        self._apply_style()
+        self.refresh_scripts()
+        self.append_log("dLua Studio bereit. Wähle ein Skript oder erstelle ein neues.")
+        self.check_connection(silent=True)
+        self.connect("close-request", self.on_close_request)
+
+    def _apply_style(self) -> None:
+        provider = Gtk.CssProvider()
+        provider.load_from_string(CSS)
+        Gtk.StyleContext.add_provider_for_display(
+            self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+    def _build_ui(self) -> None:
+        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        title = Gtk.Label(label="dLua Studio", xalign=0)
+        title.add_css_class("app-title")
+        subtitle = Gtk.Label(label="Discord scripting workspace", xalign=0)
+        subtitle.add_css_class("app-subtitle")
+        title_box.append(title)
+        title_box.append(subtitle)
+        header = Adw.HeaderBar()
+        header.set_title_widget(title_box)
+
+        self.status_label = Gtk.Label(label="PRÜFE VERBINDUNG")
+        self.status_label.add_css_class("status-pill")
+        self.status_label.add_css_class("status-offline")
+        header.pack_start(self.status_label)
+
+        self.workspace = Gtk.Stack()
+        self.workspace.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        switcher = Gtk.StackSwitcher(stack=self.workspace)
+        header.pack_end(switcher)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        pane = Gtk.Paned.new(Gtk.Orientation.HORIZONTAL)
+        pane.set_wide_handle(True)
+        pane.set_start_child(self._make_sidebar())
+        pane.set_resize_start_child(False)
+        pane.set_shrink_start_child(False)
+        self.workspace.add_titled(self._make_editor_area(), "editor", "Editor")
+        self.workspace.add_titled(self._make_marketplace(), "marketplace", "Marketplace")
+        self.workspace.add_titled(self._make_settings(), "settings", "Einstellungen")
+        self.workspace.connect("notify::visible-child-name", lambda *_: self.refresh_marketplace())
+        pane.set_end_child(self.workspace)
+        root.append(pane)
+        toolbar_view = Adw.ToolbarView()
+        toolbar_view.add_top_bar(header)
+        toolbar_view.set_content(root)
+        self.toast_overlay = Adw.ToastOverlay()
+        self.toast_overlay.set_child(toolbar_view)
+        self.set_content(self.toast_overlay)
+
+    def _make_sidebar(self) -> Gtk.Widget:
+        sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        sidebar.add_css_class("sidebar")
+        sidebar.set_size_request(270, -1)
+        heading_row = Gtk.Box(spacing=8)
+        heading_row.set_margin_top(16)
+        heading_row.set_margin_start(16)
+        heading_row.set_margin_end(12)
+        heading = Gtk.Label(label="DEINE SKRIPTE", xalign=0, hexpand=True)
+        heading.add_css_class("sidebar-heading")
+        heading_row.append(heading)
+        refresh = Gtk.Button(icon_name="view-refresh-symbolic")
+        refresh.set_tooltip_text("Skriptliste aktualisieren")
+        refresh.connect("clicked", lambda *_: self.refresh_scripts())
+        heading_row.append(refresh)
+        sidebar.append(heading_row)
+
+        self.script_list = Gtk.ListBox()
+        self.script_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.script_list.add_css_class("navigation-sidebar")
+        self.script_list.connect("row-selected", self.on_script_selected)
+        self.script_list.connect("row-activated", lambda *_: self.workspace.set_visible_child_name("editor"))
+        list_scroll = Gtk.ScrolledWindow(vexpand=True)
+        list_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        list_scroll.set_child(self.script_list)
+        sidebar.append(list_scroll)
+
+        runtime = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        runtime.set_margin_start(12)
+        runtime.set_margin_end(12)
+        runtime.set_margin_top(8)
+        runtime_heading = Gtk.Label(label="DISCORD RUNTIME", xalign=0)
+        runtime_heading.add_css_class("sidebar-heading")
+        runtime.append(runtime_heading)
+        runtime_copy = Gtk.Label(
+            label="Beendet laufendes Discord und startet es mit dLua neu.",
+            wrap=True,
+            xalign=0,
+        )
+        runtime_copy.add_css_class("script-meta")
+        runtime.append(runtime_copy)
+        self.launch_button = Gtk.Button(label="Discord mit dLua starten")
+        self.launch_button.add_css_class("action-button")
+        self.launch_button.set_tooltip_text("Beendet laufendes Discord und startet es mit dLua-Debug-Port neu")
+        self.launch_button.connect("clicked", self.on_launch)
+        runtime.append(self.launch_button)
+        self.sync_button = Gtk.Button(label="Live Sync starten")
+        self.sync_button.add_css_class("action-button")
+        self.sync_button.add_css_class("accent-button")
+        self.sync_button.set_tooltip_text("Startet Discord mit dLua und lädt gespeicherte Skriptänderungen automatisch")
+        self.sync_button.connect("clicked", self.on_toggle_sync)
+        runtime.append(self.sync_button)
+        check = Gtk.Button(label="Verbindung prüfen", icon_name="network-transmit-receive-symbolic")
+        check.add_css_class("action-button")
+        check.connect("clicked", lambda *_: self.check_connection(silent=False))
+        runtime.append(check)
+        sidebar.append(runtime)
+
+        new_button = Gtk.Button(label="Neues Skript", icon_name="list-add-symbolic")
+        new_button.add_css_class("action-button")
+        new_button.set_margin_start(12)
+        new_button.set_margin_end(12)
+        new_button.set_margin_bottom(12)
+        new_button.connect("clicked", self.on_new_script)
+        sidebar.append(new_button)
+        return sidebar
+
+    def _make_editor_area(self) -> Gtk.Widget:
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        toolbar = Gtk.Box(spacing=8)
+        toolbar.add_css_class("editor-toolbar")
+        self.editor_title = Gtk.Label(label="Kein Skript ausgewählt", xalign=0, hexpand=True)
+        self.editor_title.add_css_class("editor-title")
+        toolbar.append(self.editor_title)
+        self.delete_button = Gtk.Button(icon_name="user-trash-symbolic")
+        self.delete_button.set_tooltip_text("Aktuelles Skript löschen")
+        self.delete_button.connect("clicked", self.on_delete_script)
+        toolbar.append(self.delete_button)
+        self.unload_button = Gtk.Button(label="Entladen", icon_name="process-stop-symbolic")
+        self.unload_button.add_css_class("action-button")
+        self.unload_button.connect("clicked", self.on_unload)
+        toolbar.append(self.unload_button)
+        self.run_button = Gtk.Button(label="Jetzt laden", icon_name="media-playback-start-symbolic")
+        self.run_button.add_css_class("action-button")
+        self.run_button.connect("clicked", self.on_run)
+        toolbar.append(self.run_button)
+        save = Gtk.Button(label="Speichern", icon_name="document-save-symbolic")
+        save.add_css_class("action-button")
+        save.add_css_class("accent-button")
+        save.connect("clicked", lambda *_: self.save_current())
+        toolbar.append(save)
+        column.append(toolbar)
+
+        self.auto_row = Adw.SwitchRow(
+            title="Auto-Initialize with Discord",
+            subtitle="Dieses Skript beim dLua-Discord-Start automatisch laden",
+        )
+        self.auto_row.connect("notify::active", self.on_auto_initialize)
+        auto_group = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        auto_group.add_css_class("boxed-list")
+        auto_group.set_margin_start(12)
+        auto_group.set_margin_end(12)
+        auto_group.set_margin_top(8)
+        auto_group.append(self.auto_row)
+        column.append(auto_group)
+
+        self.path_label = Gtk.Label(label="", xalign=0)
+        self.path_label.add_css_class("editor-path")
+        self.path_label.set_margin_start(16)
+        self.path_label.set_margin_top(8)
+        column.append(self.path_label)
+        self.buffer = Gtk.TextBuffer()
+        self.buffer.connect("changed", self.on_buffer_changed)
+        self.editor = Gtk.TextView(buffer=self.buffer)
+        self.editor.add_css_class("code-editor")
+        self.editor.set_monospace(True)
+        self.editor.set_wrap_mode(Gtk.WrapMode.NONE)
+        self.editor.set_top_margin(12)
+        self.editor.set_bottom_margin(12)
+        self.editor.set_left_margin(16)
+        self.editor.set_right_margin(16)
+        self.editor.set_vexpand(True)
+        self.editor.set_sensitive(False)
+        editor_scroll = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
+        editor_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        editor_scroll.set_child(self.editor)
+        self.empty_page = Adw.StatusPage(
+            icon_name="text-x-script-symbolic",
+            title="Bereit für dein nächstes Skript",
+            description="Erstelle links ein Lua-Skript oder wähle eines aus deiner Bibliothek.",
+        )
+        self.editor_stack = Gtk.Stack()
+        self.editor_stack.add_named(self.empty_page, "empty")
+        self.editor_stack.add_named(editor_scroll, "editor")
+        self.editor_stack.set_visible_child_name("empty")
+        column.append(self.editor_stack)
+
+        log_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        log_header = Gtk.Box()
+        log_header.set_margin_top(8)
+        log_header.set_margin_start(14)
+        log_header.set_margin_end(8)
+        log_title = Gtk.Label(label="AKTIVITÄT", xalign=0, hexpand=True)
+        log_title.add_css_class("log-heading")
+        log_header.append(log_title)
+        console = Gtk.Button(label="Lua-Konsole", icon_name="utilities-terminal-symbolic")
+        console.add_css_class("action-button")
+        console.set_tooltip_text("Lua-Code direkt im Discord-Renderer ausführen")
+        console.connect("clicked", self.on_eval_console)
+        log_header.append(console)
+        clear_log = Gtk.Button(icon_name="edit-clear-symbolic")
+        clear_log.set_tooltip_text("Protokoll leeren")
+        clear_log.connect("clicked", lambda *_: self.log_buffer.set_text(""))
+        log_header.append(clear_log)
+        log_box.append(log_header)
+        self.log_buffer = Gtk.TextBuffer()
+        self.log_view = Gtk.TextView(buffer=self.log_buffer)
+        self.log_view.add_css_class("log-view")
+        self.log_view.set_editable(False)
+        self.log_view.set_cursor_visible(False)
+        self.log_view.set_monospace(True)
+        self.log_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        log_scroll = Gtk.ScrolledWindow()
+        log_scroll.set_min_content_height(150)
+        log_scroll.set_max_content_height(210)
+        log_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        log_scroll.set_child(self.log_view)
+        log_box.append(log_scroll)
+        column.append(log_box)
+        self._set_action_sensitivity(False)
+        return column
+
+    def _make_settings(self) -> Gtk.Widget:
+        page = Adw.PreferencesPage()
+        group = Adw.PreferencesGroup(
+            title="Discord-Start",
+            description="Beide Automatiken sind freiwillig und anfangs ausgeschaltet.",
+        )
+        self.always_row = Adw.SwitchRow(
+            title="Always use dLua Discord",
+            subtitle="Discord aus dem Anwendungsmenü und über Discord-Links mit dLua starten",
+        )
+        self.always_row.set_active(integration_enabled())
+        self.always_row.connect("notify::active", self.on_always_discord)
+        group.add(self.always_row)
+        info = Adw.ActionRow(
+            title="Deine Skripte, deine Auswahl",
+            subtitle="Im Editor Auto-Initialize pro Skript einschalten. Die Auswahl bleibt "
+                     "nach dem Schließen von Studio aktiv. Live Sync lädt weiterhin alle Skripte.",
+        )
+        info.set_subtitle_lines(0)
+        group.add(info)
+        detail = Adw.ActionRow(
+            title="Rückgängig machen",
+            subtitle="Ausschalten stellt deinen bisherigen Discord-Starter wieder her. "
+                     "Die Änderung gilt ab dem nächsten Start. Terminal-Aufrufe wie "
+                     "/usr/bin/discord umgehen diese Einstellung.",
+        )
+        detail.set_subtitle_lines(0)
+        group.add(detail)
+        page.add(group)
+        return page
+
+    def on_auto_initialize(self, row: Adw.SwitchRow, _property) -> None:
+        if self.updating_preferences or self.current_path is None:
+            return
+        enabled = row.get_active()
+        try:
+            set_auto_initialize(self.current_path.name, enabled)
+        except (OSError, ValueError) as error:
+            self.updating_preferences = True
+            row.set_active(not enabled)
+            self.updating_preferences = False
+            self.append_log(f"Auto-Initialize konnte nicht gespeichert werden: {error}")
+            self.toast("Einstellung konnte nicht gespeichert werden")
+            return
+        self.append_log(f"Auto-Initialize {self.current_path.name}: {'an' if enabled else 'aus'}")
+        self.toast("Automatisches Laden aktiviert" if enabled else "Automatisches Laden deaktiviert")
+
+    def on_always_discord(self, row: Adw.SwitchRow, _property) -> None:
+        if self.updating_preferences:
+            return
+        enabled = row.get_active()
+        try:
+            set_integration(enabled, self.cli)
+        except (OSError, ValueError) as error:
+            self.updating_preferences = True
+            row.set_active(integration_enabled())
+            self.updating_preferences = False
+            self.append_log(f"Discord-Startintegration fehlgeschlagen: {error}")
+            self.toast("Startintegration konnte nicht geändert werden – siehe Aktivität")
+            return
+        self.append_log("Always use dLua Discord: " + ("an" if enabled else "aus"))
+        self.toast("Discord startet künftig mit dLua" if enabled else "Bisheriger Discord-Starter wiederhergestellt")
+
+    def _make_marketplace(self) -> Gtk.Widget:
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
+        page.add_css_class("market-page")
+        for side in ("top", "bottom", "start", "end"):
+            getattr(page, f"set_margin_{side}")(28)
+        title = Gtk.Label(label="Marketplace", xalign=0)
+        title.add_css_class("market-heading")
+        page.append(title)
+        lead = Gtk.Label(label="Mach Discord zu deinem. Entdecke Themes für dLua.", xalign=0, wrap=True)
+        lead.add_css_class("market-lead")
+        page.append(lead)
+        self.market_cards = []
+        try:
+            base, items = marketplace_catalog()
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            page.append(Gtk.Label(label=f"Katalog nicht verfügbar: {error}", wrap=True))
+            items = []
+        for item in items:
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+            card.add_css_class("market-card")
+            kicker = Gtk.Label(label=f'{item["category"].upper()}  /  V{item["version"]}  /  VON {item["author"].upper()}', xalign=0)
+            kicker.add_css_class("market-kicker")
+            card.append(kicker)
+            name = Gtk.Label(label=item["name"], xalign=0)
+            name.add_css_class("market-name")
+            card.append(name)
+            subtitle = Gtk.Label(label=item["subtitle"], xalign=0)
+            subtitle.add_css_class("market-lead")
+            card.append(subtitle)
+            card.append(self._theme_preview())
+            for text in (item["description"], item["features"]):
+                label = Gtk.Label(label=text, xalign=0, wrap=True)
+                label.set_max_width_chars(65)
+                label.add_css_class("market-copy")
+                card.append(label)
+            status = Gtk.Label(xalign=0, wrap=True)
+            status.add_css_class("market-kicker")
+            card.append(status)
+            actions = Gtk.FlowBox()
+            actions.set_selection_mode(Gtk.SelectionMode.NONE)
+            actions.set_column_spacing(6)
+            actions.set_row_spacing(6)
+            actions.set_min_children_per_line(1)
+            actions.set_max_children_per_line(3)
+            install = Gtk.Button(label="Installieren")
+            install.add_css_class("market-install")
+            run = Gtk.Button(label="In Discord laden")
+            edit = Gtk.Button(label="Im Editor öffnen")
+            for button in (install, run, edit):
+                actions.append(button)
+            entry = dict(item=item, source=base / item["file"], target=SCRIPTS / item["file"],
+                         status=status, install=install, run=run, edit=edit)
+            install.connect("clicked", lambda _, e=entry: self.on_market_install(e))
+            run.connect("clicked", lambda _, e=entry: self.on_market_run(e))
+            edit.connect("clicked", lambda _, e=entry: self.on_market_edit(e))
+            self.market_cards.append(entry)
+            card.append(actions)
+            page.append(card)
+        foot = Gtk.Label(label="Mit dLua ausgelieferter Katalog · Keine Anmeldung nötig\nBei aktivem Live Sync werden installierte Skripte automatisch geladen.", wrap=True, xalign=0)
+        foot.add_css_class("market-lead")
+        page.append(foot)
+        clamp = Adw.Clamp(maximum_size=820)
+        clamp.set_child(page)
+        scroll = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_child(clamp)
+        self.refresh_marketplace()
+        return scroll
+
+    @staticmethod
+    def _theme_preview() -> Gtk.Widget:
+        """Native illustration, no personal Discord messages or remote assets."""
+        preview = Gtk.Box(spacing=10)
+        preview.add_css_class("theme-preview")
+        nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        nav.add_css_class("preview-nav")
+        nav.set_size_request(130, -1)
+        for index, text in enumerate(("NOCTURNE", "# allgemein", "# inspiration", "# projekte")):
+            label = Gtk.Label(label=text, xalign=0)
+            label.add_css_class("preview-selected" if index == 1 else "market-lead")
+            nav.append(label)
+        preview.append(nav)
+        chat = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, hexpand=True)
+        chat.add_css_class("preview-chat")
+        chat.append(Gtk.Label(label="# allgemein", xalign=0))
+        for width in (170, 120, 155):
+            line = Gtk.Box(halign=Gtk.Align.START)
+            line.set_size_request(width, 7)
+            line.add_css_class("preview-line")
+            chat.append(line)
+        composer = Gtk.Label(label="Nachricht schreiben …", xalign=0)
+        composer.add_css_class("preview-input")
+        chat.append(composer)
+        preview.append(chat)
+        return preview
+
+    def refresh_marketplace(self) -> None:
+        for entry in getattr(self, "market_cards", []):
+            try:
+                source = entry["source"].read_bytes()
+                exists = entry["target"].is_file()
+                same = exists and entry["target"].read_bytes() == source
+                entry["status"].set_text("INSTALLIERT · AKTUELL" if same else
+                    "LOKALE VERSION WEICHT AB" if exists else "BEREIT ZUM INSTALLIEREN")
+                entry["install"].set_label("Installiert" if same else "Aktualisieren" if exists else "Installieren")
+                entry["install"].set_sensitive(not same)
+                entry["run"].set_sensitive(exists)
+                entry["edit"].set_sensitive(exists)
+            except OSError as error:
+                entry["status"].set_text(f"Datei nicht verfügbar: {error}")
+                for key in ("install", "run", "edit"):
+                    entry[key].set_sensitive(False)
+
+    def on_market_install(self, entry: dict) -> None:
+        if self.current_path == entry["target"] and self.dirty:
+            self.toast("Bitte zuerst deine Änderungen im Editor speichern")
+            self.workspace.set_visible_child_name("editor")
+            return
+
+        def install() -> None:
+            try:
+                backup = install_market_item(entry["source"], entry["target"])
+            except OSError as error:
+                self.append_log(f"Marketplace: Installation fehlgeschlagen: {error}")
+                self.toast("Installation fehlgeschlagen")
+                return
+            if backup:
+                self.append_log(f"Vorherige Version gesichert: {backup}")
+            self.append_log(f'Marketplace: {entry["item"]["name"]} installiert')
+            if self.current_path == entry["target"]:
+                self.current_path = None
+            self.refresh_scripts(select=self.current_path or entry["target"])
+            self.refresh_marketplace()
+            self.toast("Theme installiert")
+
+        if entry["target"].exists():
+            dialog = Gtk.Dialog(title="Theme aktualisieren?", transient_for=self, modal=True)
+            dialog.add_button("Abbrechen", Gtk.ResponseType.CANCEL)
+            dialog.add_button("Sichern & aktualisieren", Gtk.ResponseType.ACCEPT)
+            label = Gtk.Label(label="Die lokale Datei wird durch die Marketplace-Version ersetzt.\nDeine bisherige Version wird im dLua-Backupordner gesichert.", wrap=True)
+            for side in ("top", "bottom", "start", "end"):
+                getattr(label, f"set_margin_{side}")(18)
+            dialog.get_content_area().append(label)
+            def respond(window, response):
+                window.destroy()
+                if response == Gtk.ResponseType.ACCEPT:
+                    install()
+            dialog.connect("response", respond)
+            dialog.present()
+        else:
+            install()
+
+    def on_market_run(self, entry: dict) -> None:
+        if self.current_path == entry["target"] and self.dirty:
+            self.toast("Bitte zuerst deine Änderungen im Editor speichern")
+            self.workspace.set_visible_child_name("editor")
+            return
+        self.run_command(["run", str(entry["target"])],
+                         f'Lade {entry["item"]["name"]} …', self._on_run_finished)
+
+    def on_market_edit(self, entry: dict) -> None:
+        if self.current_path == entry["target"] and not self.dirty:
+            self.current_path = None
+        self.refresh_scripts(select=entry["target"])
+        self.workspace.set_visible_child_name("editor")
+
+    def refresh_scripts(self, select: Path | None = None) -> None:
+        SCRIPTS.mkdir(parents=True, exist_ok=True)
+        if select is None:
+            select = self.current_path
+        while (child := self.script_list.get_first_child()) is not None:
+            self.script_list.remove(child)
+        self.rows.clear()
+        files = sorted(SCRIPTS.glob("*.lua"), key=lambda item: item.name.lower())
+        for path in files:
+            row = Gtk.ListBoxRow()
+            row.add_css_class("script-row")
+            row.script_path = path
+            content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            name = Gtk.Label(label=path.name, xalign=0)
+            name.add_css_class("script-name")
+            meta = Gtk.Label(label=self._file_metadata(path), xalign=0)
+            meta.add_css_class("script-meta")
+            content.append(name)
+            content.append(meta)
+            row.set_child(content)
+            self.script_list.append(row)
+            self.rows[path] = row
+        if not files:
+            self.current_path = None
+            self.editor_stack.set_visible_child_name("empty")
+            self.editor.set_sensitive(False)
+            self.editor_title.set_text("Kein Skript ausgewählt")
+            self.path_label.set_text("")
+            self._set_action_sensitivity(False)
+            return
+        target = select if select in self.rows else files[0]
+        self.script_list.select_row(self.rows[target])
+
+    @staticmethod
+    def _file_metadata(path: Path) -> str:
+        stamp = datetime.fromtimestamp(path.stat().st_mtime).strftime("%d.%m. %H:%M")
+        return f"Geändert {stamp}"
+
+    def on_script_selected(self, _box: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
+        if row is None:
+            return
+        path = row.script_path
+        if self.current_path == path:
+            return
+        if self.dirty and not self.save_current(silent=True):
+            return
+        try:
+            contents = path.read_text(encoding="utf-8")
+        except OSError as error:
+            self.append_log(f"Datei konnte nicht gelesen werden: {error}")
+            self.toast("Skript konnte nicht geöffnet werden")
+            return
+        self.loading_document = True
+        self.buffer.set_text(contents)
+        self.loading_document = False
+        self.current_path = path
+        self.updating_preferences = True
+        try:
+            self.auto_row.set_active(path.name in read_settings()["auto_initialize"])
+        except (OSError, ValueError) as error:
+            self.auto_row.set_active(False)
+            self.append_log(f"Einstellungen konnten nicht gelesen werden: {error}")
+        finally:
+            self.updating_preferences = False
+        self.dirty = False
+        self.editor_title.set_text(path.name)
+        self.path_label.set_text(str(path))
+        self.editor_stack.set_visible_child_name("editor")
+        self.editor.set_sensitive(True)
+        self._set_action_sensitivity(True)
+
+    def on_buffer_changed(self, _buffer: Gtk.TextBuffer) -> None:
+        if self.loading_document or self.current_path is None:
+            return
+        self.dirty = True
+        self.editor_title.set_text(f"{self.current_path.name} • Ungespeichert")
+
+    def _set_action_sensitivity(self, enabled: bool) -> None:
+        self.run_button.set_sensitive(enabled)
+        self.unload_button.set_sensitive(enabled)
+        self.delete_button.set_sensitive(enabled)
+        self.auto_row.set_sensitive(enabled)
+
+    def save_current(self, silent: bool = False) -> bool:
+        if self.current_path is None:
+            if not silent:
+                self.toast("Erstelle zuerst ein Skript")
+            return False
+        start, end = self.buffer.get_bounds()
+        try:
+            self.current_path.write_text(self.buffer.get_text(start, end, True), encoding="utf-8")
+        except OSError as error:
+            self.append_log(f"Speichern fehlgeschlagen: {error}")
+            self.toast("Konnte nicht speichern")
+            return False
+        self.dirty = False
+        self.editor_title.set_text(self.current_path.name)
+        if not silent:
+            self.append_log(f"Gespeichert: {self.current_path.name}")
+            self.toast("Skript gespeichert")
+        return True
+
+    def on_new_script(self, _button: Gtk.Button) -> None:
+        dialog = Gtk.Dialog(title="Neues Lua-Skript", transient_for=self, modal=True)
+        dialog.add_button("Abbrechen", Gtk.ResponseType.CANCEL)
+        create = dialog.add_button("Erstellen", Gtk.ResponseType.ACCEPT)
+        create.add_css_class("suggested-action")
+        content = dialog.get_content_area()
+        content.set_spacing(8)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
+        content.set_margin_start(16)
+        content.set_margin_end(16)
+        content.append(Gtk.Label(label="Name ohne .lua-Endung", xalign=0))
+        entry = Gtk.Entry(placeholder_text="z. B. clean-discord")
+        entry.set_activates_default(True)
+        content.append(entry)
+        dialog.set_default_response(Gtk.ResponseType.ACCEPT)
+
+        def respond(window: Gtk.Dialog, response: int) -> None:
+            if response == Gtk.ResponseType.ACCEPT:
+                raw = entry.get_text().strip().removesuffix(".lua")
+                name = "".join(char for char in raw if char.isalnum() or char in "-_ ").strip()
+                if not name:
+                    self.toast("Bitte einen gültigen Namen eingeben")
+                else:
+                    path = SCRIPTS / f"{name}.lua"
+                    if path.exists():
+                        self.toast("Ein Skript mit diesem Namen existiert bereits")
+                    else:
+                        path.write_text(TEMPLATE.format(name=name), encoding="utf-8")
+                        self.refresh_scripts(select=path)
+                        self.append_log(f"Neues Skript erstellt: {path.name}")
+                        self.toast("Neues Skript erstellt")
+            window.destroy()
+
+        dialog.connect("response", respond)
+        dialog.present()
+
+    def on_delete_script(self, _button: Gtk.Button) -> None:
+        if self.current_path is None:
+            return
+        path = self.current_path
+        dialog = Gtk.Dialog(title="Skript löschen?", transient_for=self, modal=True)
+        dialog.add_button("Abbrechen", Gtk.ResponseType.CANCEL)
+        delete = dialog.add_button("Löschen", Gtk.ResponseType.ACCEPT)
+        delete.add_css_class("destructive-action")
+        label = Gtk.Label(label=f"„{path.name}“ wird aus deinem dLua-Skriptordner entfernt.", wrap=True, xalign=0)
+        label.set_margin_top(12)
+        label.set_margin_bottom(12)
+        label.set_margin_start(16)
+        label.set_margin_end(16)
+        dialog.get_content_area().append(label)
+
+        def respond(window: Gtk.Dialog, response: int) -> None:
+            if response == Gtk.ResponseType.ACCEPT:
+                try:
+                    set_auto_initialize(path.name, False)
+                    path.unlink()
+                    self.append_log(f"Gelöscht: {path.name}")
+                    self.current_path = None
+                    self.dirty = False
+                    self.refresh_scripts()
+                    self.toast("Skript gelöscht")
+                except (OSError, ValueError) as error:
+                    self.append_log(f"Löschen fehlgeschlagen: {error}")
+                    self.toast("Konnte nicht löschen")
+            window.destroy()
+
+        dialog.connect("response", respond)
+        dialog.present()
+
+    def on_launch(self, _button: Gtk.Button) -> None:
+        self.launch_button.set_sensitive(False)
+        self.sync_button.set_sensitive(False)
+        self.run_command(["launch"], "Discord wird mit dLua neu gestartet …", self._on_launch_finished)
+
+    def _on_launch_finished(self, code: int, _output: str) -> None:
+        self.launch_button.set_sensitive(True)
+        self.sync_button.set_sensitive(True)
+        self.toast("Discord-Start mit dLua angefordert" if code == 0 else "Discord konnte nicht gestartet werden")
+        if code == 0:
+            GLib.timeout_add(1800, self._check_connection_once)
+
+    def _check_connection_once(self) -> bool:
+        self.check_connection(silent=True)
+        return False
+
+    def on_run(self, _button: Gtk.Button) -> None:
+        if self.current_path and self.save_current(silent=True):
+            self.run_command(["run", str(self.current_path)], f"Lade {self.current_path.name} …", self._on_run_finished)
+
+    def _on_run_finished(self, code: int, _output: str) -> None:
+        self.toast("Skript geladen" if code == 0 else "Skript konnte nicht geladen werden")
+        self.check_connection(silent=True)
+
+    def on_unload(self, _button: Gtk.Button) -> None:
+        if self.current_path:
+            self.run_command(["unload", self.current_path.stem], f"Entlade {self.current_path.name} …", self._on_unload_finished)
+
+    def _on_unload_finished(self, code: int, _output: str) -> None:
+        self.toast("Skript entladen" if code == 0 else "Skript konnte nicht entladen werden")
+
+    def on_eval_console(self, _button: Gtk.Button) -> None:
+        dialog = Gtk.Dialog(title="Lua-Konsole", transient_for=self, modal=True)
+        dialog.set_default_size(640, 310)
+        dialog.add_button("Abbrechen", Gtk.ResponseType.CANCEL)
+        run = dialog.add_button("In Discord ausführen", Gtk.ResponseType.ACCEPT)
+        run.add_css_class("suggested-action")
+        content = dialog.get_content_area()
+        content.set_spacing(8)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
+        content.set_margin_start(16)
+        content.set_margin_end(16)
+        hint = Gtk.Label(
+            label="Dieser Code wird sofort im Discord-Renderer ausgeführt und beim nächsten Konsolenlauf ersetzt.",
+            wrap=True,
+            xalign=0,
+        )
+        hint.add_css_class("editor-path")
+        content.append(hint)
+        buffer = Gtk.TextBuffer()
+        editor = Gtk.TextView(buffer=buffer, monospace=True, wrap_mode=Gtk.WrapMode.NONE)
+        editor.add_css_class("code-editor")
+        editor.set_top_margin(8)
+        editor.set_bottom_margin(8)
+        editor.set_left_margin(10)
+        editor.set_right_margin(10)
+        scroll = Gtk.ScrolledWindow(vexpand=True)
+        scroll.set_min_content_height(180)
+        scroll.set_child(editor)
+        content.append(scroll)
+        dialog.set_default_response(Gtk.ResponseType.ACCEPT)
+
+        def respond(window: Gtk.Dialog, response: int) -> None:
+            if response != Gtk.ResponseType.ACCEPT:
+                window.destroy()
+                return
+            start, end = buffer.get_bounds()
+            code = buffer.get_text(start, end, True).strip()
+            if not code:
+                self.toast("Die Lua-Konsole ist leer")
+                return
+            self.run_command(["eval", code], "Lua-Konsole wird ausgeführt …", self._on_eval_finished)
+            window.destroy()
+
+        dialog.connect("response", respond)
+        dialog.present()
+
+    def _on_eval_finished(self, code: int, _output: str) -> None:
+        self.toast("Lua-Code ausgeführt" if code == 0 else "Lua-Code konnte nicht ausgeführt werden")
+
+    def on_toggle_sync(self, _button: Gtk.Button) -> None:
+        if self.sync_process and self.sync_process.poll() is None:
+            self.stop_sync()
+        else:
+            self.start_sync()
+
+    def start_sync(self) -> None:
+        if not self.cli.is_file():
+            self.append_log(f"dLua-Kommando nicht gefunden: {self.cli}")
+            self.toast("dLua-Kommando nicht gefunden")
+            return
+        try:
+            self.sync_process = subprocess.Popen(
+                [sys.executable, str(self.cli), "start"], stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT, text=True, bufsize=1,
+            )
+        except OSError as error:
+            self.append_log(f"Live Sync konnte nicht starten: {error}")
+            self.toast("Live Sync konnte nicht starten")
+            return
+        self.sync_button.set_label("Live Sync stoppen")
+        self.launch_button.set_sensitive(False)
+        self._set_status("LIVE SYNC AKTIV", online=True)
+        self.append_log("Live Sync gestartet – Änderungen werden automatisch geladen.")
+        self.toast("Live Sync aktiv")
+        process = self.sync_process
+
+        def read_output() -> None:
+            assert process.stdout is not None
+            for line in process.stdout:
+                GLib.idle_add(self.append_log, line.rstrip())
+            GLib.idle_add(self._sync_finished, process.wait())
+
+        threading.Thread(target=read_output, daemon=True).start()
+
+    def stop_sync(self) -> None:
+        if self.sync_process and self.sync_process.poll() is None:
+            self.sync_process.terminate()
+            self.append_log("Live Sync wird beendet …")
+
+    def _sync_finished(self, exit_code: int) -> bool:
+        self.sync_process = None
+        self.sync_button.set_label("Live Sync starten")
+        self.launch_button.set_sensitive(True)
+        self._set_status("DISCORD OFFLINE", online=False)
+        self.append_log(f"Live Sync beendet (Code {exit_code}).")
+        return False
+
+    def check_connection(self, silent: bool = False) -> None:
+        def finished(code: int, output: str) -> None:
+            if code == 0:
+                scripts = [line for line in output.splitlines() if line and not line.startswith(("[dlua", "(keine Skripte"))]
+                suffix = "" if len(scripts) == 1 else "E"
+                self._set_status("DISCORD VERBUNDEN" if not scripts else f"{len(scripts)} SKRIPT{suffix} GELADEN", online=True)
+            else:
+                self._set_status("DISCORD OFFLINE", online=False)
+                if not silent:
+                    self.append_log("Keine dLua-Verbindung. Starte Discord über die Schaltfläche oben.")
+        self.run_command(["list"], None, finished, log_output=False)
+
+    def run_command(
+        self, arguments: list[str], notice: str | None,
+        callback: Callable[[int, str], None] | None = None, log_output: bool = True,
+    ) -> None:
+        if notice:
+            self.append_log(notice)
+        if not self.cli.is_file():
+            message = f"dLua-Kommando nicht gefunden: {self.cli}"
+            self.append_log(message)
+            if callback:
+                callback(1, message)
+            return
+
+        def worker() -> None:
+            try:
+                result = subprocess.run([sys.executable, str(self.cli), *arguments], capture_output=True, text=True, check=False)
+                output, code = (result.stdout + result.stderr).strip(), result.returncode
+            except OSError as error:
+                output, code = str(error), 1
+
+            def finish() -> bool:
+                if output and log_output:
+                    for line in output.splitlines():
+                        self.append_log(line)
+                if callback:
+                    callback(code, output)
+                return False
+            GLib.idle_add(finish)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def append_log(self, message: str) -> bool:
+        if not message:
+            return False
+        stamp = datetime.now().strftime("%H:%M:%S")
+        end = self.log_buffer.get_end_iter()
+        self.log_buffer.insert(end, f"[{stamp}] {message}\n")
+        adjustment = self.log_view.get_vadjustment()
+        adjustment.set_value(adjustment.get_upper())
+        return False
+
+    def _set_status(self, text: str, online: bool) -> None:
+        self.status_label.set_text(text)
+        if online:
+            self.status_label.remove_css_class("status-offline")
+        else:
+            self.status_label.add_css_class("status-offline")
+
+    def toast(self, message: str) -> None:
+        self.toast_overlay.add_toast(Adw.Toast.new(message))
+
+    def on_close_request(self, _window: Adw.ApplicationWindow) -> bool:
+        self.stop_sync()
+        return False
+
+
+class StudioApplication(Adw.Application):
+    def __init__(self) -> None:
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+
+    def do_activate(self) -> None:
+        window = self.get_active_window()
+        if window is None:
+            window = StudioWindow(self)
+        window.present()
+
+
+if __name__ == "__main__":
+    StudioApplication().run(sys.argv)

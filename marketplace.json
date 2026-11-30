@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "nocturne",
+      "name": "Nocturne",
+      "subtitle": "Clean Discord, neu gedacht.",
+      "version": "2.1",
+      "author": "dLua",
+      "category": "Theme",
+      "file": "discord_clean.lua",
+      "description": "Graphitflächen, dezente Mint-Akzente und mehr Ruhe im Chat. Nocturne gestaltet Discord als zusammenhängende Oberfläche – von der Kanalliste bis zum Nachrichtenfeld.",
+      "features": "Server per Rechtsklick anpinnen · Pins lokal gespeichert\nAbgesetzte Seitenleisten · Mint-Markierung für aktive Chats\nNachrichtenkarten & Menüs · Fokusrahmen im Editor\nAnpassbare Farben · Schmale Fenster · Reduzierte Animationen"
+    }
+  ]
+}

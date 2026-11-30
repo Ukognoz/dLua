@@ -1,0 +1,486 @@
+#!/usr/bin/env python3
+"""dlua – Lua-Injector für den Discord-Client (Spicetify-artig). Prototyp.
+
+Funktionsweise:
+  1. Discord wird mit --remote-debugging-port gestartet (nur localhost).
+  2. dlua verbindet sich per Chrome DevTools Protocol mit dem Discord-Fenster.
+  3. Einmalig wird fengari (Lua 5.3 in JavaScript) + ein kleiner Loader injiziert.
+  4. Deine .lua-Dateien laufen dann direkt im Renderer, mit Zugriff auf das DOM.
+"""
+import argparse
+import asyncio
+import contextlib
+import fcntl
+import json
+import os
+import signal
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+from dlua_config import read_settings, set_auto_initialize, set_integration, integration_enabled
+
+try:
+    import websockets
+    from websockets.exceptions import WebSocketException
+except ImportError:
+    sys.exit("python-websockets fehlt:  sudo pacman -S python-websockets")
+
+PORT = int(os.environ.get("DLUA_PORT", "9222"))
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "dlua"
+DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "dlua"
+SCRIPTS = CONFIG / "scripts"
+FENGARI = DATA / "fengari-web.js"
+
+# --------------------------------------------------------------------------
+# JS-Loader, der im Discord-Renderer läuft
+# --------------------------------------------------------------------------
+BOOTSTRAP_JS = r"""
+(() => {
+  const D = (window.__dlua = window.__dlua || { scripts: {} });
+  D.instance = D.instance || String(Date.now()) + Math.random();
+  D.unload = (name) => {
+    const s = D.scripts[name];
+    if (!s) return false;
+    for (const fn of s.cleanup.splice(0).reverse()) {
+      try { fn(); } catch (e) { console.error('[dlua]', String(e)); }
+    }
+    delete D.scripts[name];
+    return true;
+  };
+  D.run = (name, code) => {
+    D.unload(name);
+    const s = (D.scripts[name] = { cleanup: [] });
+    // API, die in Lua als `dlua` verfügbar ist (Aufruf mit Doppelpunkt: dlua:css(...))
+    window.__dlua_api = {
+      name,
+      css: (text) => {
+        const el = document.createElement('style');
+        el.dataset.dlua = name;
+        el.textContent = String(text);
+        document.head.appendChild(el);
+        s.cleanup.push(() => el.remove());
+      },
+      on_unload: (fn) => { s.cleanup.push(fn); },
+      log: (...a) => console.log('[dlua:' + name + ']', ...a),
+    };
+    // Prefix ohne Zeilenumbruch -> Zeilennummern in Fehlermeldungen bleiben korrekt
+    const pre = 'local dlua,window=js.global.__dlua_api,js.global;local document=window.document;';
+    try {
+      fengari.load(pre + code, '=' + name)();
+    } catch (e) {
+      D.unload(name);
+      throw e;
+    }
+    return 'ok';
+  };
+})();
+"""
+
+
+# --------------------------------------------------------------------------
+# Minimaler CDP-Client
+# --------------------------------------------------------------------------
+class CDP:
+    def __init__(self, ws):
+        self.ws = ws
+        self.next_id = 0
+        self.pending = {}
+        self.task = None
+
+    def start(self):
+        self.task = asyncio.create_task(self._reader())
+
+    def stop(self):
+        if self.task:
+            self.task.cancel()
+
+    async def _reader(self):
+        try:
+            async for raw in self.ws:
+                msg = json.loads(raw)
+                if "id" in msg:
+                    fut = self.pending.pop(msg["id"], None)
+                    if fut and not fut.done():
+                        fut.set_result(msg)
+                elif msg.get("method") == "Runtime.consoleAPICalled":
+                    parts = []
+                    for a in msg["params"]["args"]:
+                        parts.append(str(a.get("value", a.get("description", ""))))
+                    text = " ".join(parts)
+                    if text.startswith("[dlua"):
+                        print(text, flush=True)
+        except Exception:
+            pass
+
+    async def call(self, method, **params):
+        self.next_id += 1
+        fut = asyncio.get_running_loop().create_future()
+        self.pending[self.next_id] = fut
+        await self.ws.send(json.dumps({"id": self.next_id, "method": method, "params": params}))
+        msg = await asyncio.wait_for(fut, 15)
+        if "error" in msg:
+            raise RuntimeError(msg["error"]["message"])
+        return msg["result"]
+
+    async def eval(self, expression):
+        r = await self.call("Runtime.evaluate", expression=expression, returnByValue=True)
+        if "exceptionDetails" in r:
+            d = r["exceptionDetails"]
+            raise RuntimeError(d.get("exception", {}).get("description") or d.get("text", "Fehler"))
+        return r["result"].get("value")
+
+
+async def ensure_runtime(cdp):
+    if await cdp.eval("!!(window.__dlua && window.fengari)"):
+        return
+    if not FENGARI.exists():
+        raise SystemExit("fengari-web.js fehlt – bitte ./install.sh ausführen.")
+    await cdp.eval(FENGARI.read_text(encoding="utf-8"))
+    await cdp.eval(BOOTSTRAP_JS)
+    print("[dlua] Lua-Runtime injiziert", flush=True)
+
+
+@contextlib.asynccontextmanager
+async def session():
+    with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json", timeout=2) as r:
+        targets = json.load(r)
+    pages = [t for t in targets if t.get("type") == "page" and "discord.com" in t.get("url", "")]
+    if not pages:
+        raise ConnectionError("Kein Discord-Fenster gefunden (noch am Laden?)")
+    async with websockets.connect(
+        pages[0]["webSocketDebuggerUrl"], max_size=None, ping_interval=None
+    ) as ws:
+        cdp = CDP(ws)
+        cdp.start()
+        try:
+            await cdp.call("Runtime.enable")
+            await ensure_runtime(cdp)
+            yield cdp
+        finally:
+            cdp.stop()
+
+
+async def run_file(cdp, path: Path, only_if_missing=False):
+    name = path.stem
+    code = path.read_text(encoding="utf-8")
+    try:
+        expression = f"window.__dlua.run({json.dumps(name)}, {json.dumps(code)})"
+        if only_if_missing:
+            expression = f"window.__dlua.scripts[{json.dumps(name)}] ? 'already loaded' : ({expression})"
+        await cdp.eval(expression)
+        print(f"[dlua] {name}: geladen", flush=True)
+        return True
+    except RuntimeError as e:
+        print(f"[dlua] {name}: FEHLER\n{e}", file=sys.stderr, flush=True)
+        return False
+
+
+# --------------------------------------------------------------------------
+# Befehle
+# --------------------------------------------------------------------------
+def port_open():
+    try:
+        urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json", timeout=1).close()
+        return True
+    except OSError:
+        return False
+
+
+def running_discord_processes():
+    """Return main client PIDs and command lines, excluding renderer helpers."""
+    try:
+        listing = subprocess.run(
+            ["ps", "-u", str(os.getuid()), "-o", "pid=,args="], capture_output=True, text=True, check=False
+        ).stdout
+    except OSError:
+        return []
+
+    clients = []
+    for line in listing.splitlines():
+        fields = line.strip().split(maxsplit=1)
+        if len(fields) != 2:
+            continue
+        try:
+            pid = int(fields[0])
+        except ValueError:
+            continue
+        args = fields[1]
+        executable = Path(args.split(maxsplit=1)[0]).name.lower()
+        is_client = executable in {"discord", "vesktop", "legcord"}
+        is_flatpak_client = executable == "flatpak" and " run " in args and (
+            "com.discordapp.Discord" in args or "dev.vencord.Vesktop" in args)
+        is_helper = " --type=" in f" {args}" or "crashpad_handler" in args
+        if (is_client or is_flatpak_client) and not is_helper:
+            clients.append((pid, args))
+    return clients
+
+
+def stop_running_discord():
+    """Gracefully stop the user's existing main Discord process before restart."""
+    processes = running_discord_processes()
+    if not processes:
+        return
+    pids = [pid for pid, _args in processes]
+    print("[dlua] beende vorhandenes Discord …", flush=True)
+    for pid in pids:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.kill(pid, signal.SIGTERM)
+
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        alive = {pid for pid, _args in running_discord_processes()}
+        if not any(pid in alive for pid in pids):
+            return
+        time.sleep(0.2)
+
+    remaining = {pid for pid, _args in running_discord_processes()}
+    for pid in pids:
+        if pid in remaining:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.kill(pid, signal.SIGKILL)
+
+
+def discord_command():
+    cmd = None
+    if os.environ.get("DLUA_DISCORD"):
+        cmd = shlex.split(os.environ["DLUA_DISCORD"])
+    else:
+        for binary in ("discord", "vesktop", "legcord"):
+            if shutil.which(binary):
+                cmd = [binary]
+                break
+        if cmd is None and shutil.which("flatpak"):
+            for app in ("com.discordapp.Discord", "dev.vencord.Vesktop"):
+                if subprocess.run(["flatpak", "info", app], capture_output=True).returncode == 0:
+                    cmd = ["flatpak", "run", app]
+                    break
+    if not cmd:
+        sys.exit("Discord nicht gefunden. Setze DLUA_DISCORD, z.B. DLUA_DISCORD='discord'")
+    return cmd
+
+
+def start_auto_loader():
+    DATA.mkdir(parents=True, exist_ok=True)
+    log = DATA / "auto-initialize.log"
+    if log.exists() and log.stat().st_size > 1024 * 1024:
+        log.replace(log.with_suffix(".log.old"))
+    with log.open("a") as output:
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "auto-watch"],
+                         stdin=subprocess.DEVNULL, stdout=output, stderr=output,
+                         start_new_session=True)
+
+
+def cmd_launch(command=None):
+    debug_flag = f"--remote-debugging-port={PORT}"
+    already_starting = port_open() or any(
+        debug_flag in args for _pid, args in running_discord_processes())
+    if already_starting and command is None:
+        print("[dlua] Discord läuft oder startet bereits mit dLua.")
+        start_auto_loader()
+        return
+    cmd = command if command is not None else discord_command()
+    if not already_starting:
+        stop_running_discord()
+    # Flags must precede the desktop starter's '--' and any URL argument.
+    flags = [debug_flag, "--remote-debugging-address=127.0.0.1", "--no-first-run"]
+    launch = [cmd[0], *flags, *cmd[1:]]
+    # Flatpak must receive Electron flags after its app id.
+    if Path(cmd[0]).name == "flatpak" and "run" in cmd:
+        app_index = next((i for i, arg in enumerate(cmd) if arg in
+                         {"com.discordapp.Discord", "dev.vencord.Vesktop"}), None)
+        if app_index is None:
+            raise ValueError("Flatpak-Discord-App-ID wurde nicht erkannt.")
+        launch = [*cmd[:app_index + 1], *flags, *cmd[app_index + 1:]]
+    print("[dlua] starte Discord mit dLua:", shlex.join(launch))
+    subprocess.Popen(
+        launch, start_new_session=True,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    start_auto_loader()
+
+
+async def cmd_auto_watch():
+    """One background loader per config/port; never turn unselected scripts on."""
+    CONFIG.mkdir(parents=True, exist_ok=True)
+    with (CONFIG / f"auto-{PORT}.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        deadline = time.monotonic() + 120
+        last_error = None
+        while time.monotonic() < deadline:
+            try:
+                async with session() as cdp:
+                    seen, instance = set(), None
+                    while True:
+                        await ensure_runtime(cdp)
+                        current = await cdp.eval("window.__dlua.instance")
+                        if current != instance:
+                            seen, instance = set(), current
+                        try:
+                            selected = set(read_settings()["auto_initialize"])
+                            last_error = None
+                        except (OSError, ValueError) as error:
+                            if str(error) != last_error:
+                                print(f"[dlua] Auto-Initialize pausiert: {error}", flush=True)
+                                last_error = str(error)
+                            selected = set()
+                        seen.intersection_update(selected)
+                        for name in sorted(selected - seen):
+                            path = SCRIPTS / name
+                            if path.is_file():
+                                await run_file(cdp, path, only_if_missing=True)
+                                seen.add(name)
+                        deadline = time.monotonic() + 30
+                        await asyncio.sleep(1)
+            except (OSError, asyncio.TimeoutError, WebSocketException, RuntimeError):
+                await asyncio.sleep(1)
+
+
+async def cmd_run(file):
+    path = Path(file).expanduser()
+    if not path.is_file():
+        sys.exit(f"Datei nicht gefunden: {path}")
+    async with session() as cdp:
+        ok = await run_file(cdp, path)
+        await asyncio.sleep(0.4)  # console.log-Ausgabe des Skripts einsammeln
+    sys.exit(0 if ok else 1)
+
+
+async def cmd_unload(name):
+    async with session() as cdp:
+        done = await cdp.eval(f"window.__dlua.unload({json.dumps(name)})")
+        print(f"[dlua] {name}: {'entladen' if done else 'war nicht geladen'}")
+
+
+async def cmd_list():
+    async with session() as cdp:
+        names = await cdp.eval("Object.keys(window.__dlua.scripts)")
+        print("\n".join(names) if names else "(keine Skripte geladen)")
+
+
+async def cmd_eval(code):
+    async with session() as cdp:
+        try:
+            await cdp.eval(f"window.__dlua.run('_eval', {json.dumps(code)})")
+        except RuntimeError as e:
+            print(e, file=sys.stderr)
+            sys.exit(1)
+        await asyncio.sleep(0.4)
+
+
+async def cmd_watch():
+    SCRIPTS.mkdir(parents=True, exist_ok=True)
+    seen = {}
+    print(f"[dlua] beobachte {SCRIPTS}", flush=True)
+    while True:
+        try:
+            async with session() as cdp:
+                print("[dlua] mit Discord verbunden", flush=True)
+                seen.clear()
+                while True:
+                    await ensure_runtime(cdp)  # nach Discord-Reload erneut injizieren
+                    if not await cdp.eval("Object.keys(window.__dlua.scripts).length") and seen:
+                        seen.clear()
+                    files = {f: f.stat().st_mtime for f in SCRIPTS.glob("*.lua")}
+                    for f, m in sorted(files.items()):
+                        if seen.get(f) != m:
+                            seen[f] = m
+                            await run_file(cdp, f)
+                    for f in set(seen) - set(files):
+                        await cdp.eval(f"window.__dlua.unload({json.dumps(f.stem)})")
+                        del seen[f]
+                        print(f"[dlua] {f.stem}: entladen", flush=True)
+                    await asyncio.sleep(0.5)
+        except (OSError, asyncio.TimeoutError, WebSocketException):
+            await asyncio.sleep(2)
+
+
+def cmd_gui():
+    """Open the native dLua Studio UI installed next to this command."""
+    gui = Path(__file__).resolve().with_name("dlua-gui")
+    if not gui.is_file():
+        sys.exit("dLua Studio ist nicht installiert. Bitte ./install.sh erneut ausführen.")
+    os.execv(sys.executable, [sys.executable, str(gui)])
+
+
+async def cmd_start():
+    cmd_launch()
+    await cmd_watch()
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="dlua", description="Lua-Injector für Discord (Prototyp)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("launch", help="Discord mit Debug-Port starten")
+    sub.add_parser("start", help="launch + watch (für den Desktop-Starter)")
+    sub.add_parser("watch", help="~/.config/dlua/scripts/*.lua live nachladen")
+    sub.add_parser("gui", help="dLua Studio mit Script-Editor öffnen")
+    sub.add_parser("auto-watch", help="Hintergrundlader für ausgewählte Skripte (intern)")
+    p = sub.add_parser("discord-launch", help="Discord-Anwendungsstarter (intern)")
+    p.add_argument("command", nargs=argparse.REMAINDER)
+    p = sub.add_parser("auto-initialize", help="Automatisches Laden eines Skripts konfigurieren")
+    p.add_argument("file")
+    p.add_argument("state", choices=["on", "off"])
+    p = sub.add_parser("integration", help="Discord-Anwendungsstarter über dLua starten")
+    p.add_argument("state", choices=["on", "off", "status"])
+    sub.add_parser("list", help="geladene Skripte anzeigen")
+    p = sub.add_parser("run", help="eine Lua-Datei injizieren (für Kate)")
+    p.add_argument("file")
+    p = sub.add_parser("unload", help="Skript entladen")
+    p.add_argument("name")
+    p = sub.add_parser("eval", help="Lua-Code direkt ausführen")
+    p.add_argument("code")
+    a = ap.parse_args()
+
+    try:
+        if a.cmd == "launch":
+            cmd_launch()
+        elif a.cmd == "auto-watch":
+            asyncio.run(cmd_auto_watch())
+        elif a.cmd == "discord-launch":
+            command = a.command[1:] if a.command[:1] == ["--"] else a.command
+            if not command:
+                ap.error("discord-launch benötigt den ursprünglichen Discord-Befehl")
+            if integration_enabled():
+                cmd_launch(command)
+            else:
+                subprocess.Popen(command, start_new_session=True)
+        elif a.cmd == "auto-initialize":
+            filename = Path(a.file).name
+            if a.state == "on" and not (SCRIPTS / filename).is_file():
+                ap.error("Das Skript muss zuerst im dLua-Skriptordner installiert sein.")
+            set_auto_initialize(filename, a.state == "on")
+            print(f"[dlua] Auto-Initialize {filename}: {a.state}")
+        elif a.cmd == "integration":
+            if a.state != "status":
+                set_integration(a.state == "on", Path(__file__))
+            print("[dlua] Always use dLua Discord: " + ("an" if integration_enabled() else "aus"))
+        elif a.cmd == "start":
+            asyncio.run(cmd_start())
+        elif a.cmd == "watch":
+            asyncio.run(cmd_watch())
+        elif a.cmd == "gui":
+            cmd_gui()
+        elif a.cmd == "list":
+            asyncio.run(cmd_list())
+        elif a.cmd == "run":
+            asyncio.run(cmd_run(a.file))
+        elif a.cmd == "unload":
+            asyncio.run(cmd_unload(a.name))
+        elif a.cmd == "eval":
+            asyncio.run(cmd_eval(a.code))
+    except (OSError, asyncio.TimeoutError, ValueError) as e:
+        sys.exit(f"[dlua] {e}")
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
