@@ -59,6 +59,11 @@ def activate(app):
             window.apply_button.emit("clicked")
             assert not module["integration_enabled"]()
             assert not (root / "data/applications/discord.desktop").exists()
+            assert len(window.market_cards) == 4
+            for theme in window.market_cards[1:]:
+                theme["install"].emit("clicked")
+                assert theme["target"].read_bytes() == theme["source"].read_bytes()
+                assert theme["target"].name not in module["read_settings"]()["auto_initialize"]
             entry = window.market_cards[0]
             assert entry["target"].name == "Nocturnev2.1.lua"
             entry["install"].emit("clicked")
@@ -126,6 +131,9 @@ def activate(app):
             window.apply_button.emit("clicked")
             assert module["read_settings"]()["display_backend"] == "auto"
             window.workspace.set_visible_child_name(os.environ.get("DLUA_TEST_VIEW", "settings"))
+            if os.environ.get("DLUA_TEST_THEME"):
+                for theme in window.market_cards:
+                    theme["card"].set_visible(theme["item"]["id"] == os.environ["DLUA_TEST_THEME"])
             print("PASS: opt-ins, colors, staged settings, live translation twice, unsaved buffer and worker preservation")
             GLib.timeout_add(300, capture)
         except Exception as error:

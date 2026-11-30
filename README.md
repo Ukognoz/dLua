@@ -4,6 +4,8 @@ Spicetify-artig: Lua-Skripte laufen direkt im Discord-Renderer (DOM-Zugriff, CSS
 und werden live nachgeladen. **dLua Studio** bietet dafür einen nativen Editor zum Verwalten,
 Laden und Entladen deiner Skripte; Kate bleibt weiterhin vollständig unterstützt.
 
+Bitte lies vor der Nutzung den [Hinweis zum Kontorisiko](disclaimer.md).
+
 ## Installation (CachyOS)
 
 ### Arch-Paket (0.1.0 · Vorabstand)
@@ -20,10 +22,10 @@ erfolgt separat. Im ausgecheckten Repository:
 makepkg -si
 ```
 
-Das Paket enthält Studio, den lokalen Marketplace mit Nocturne und Fengari 0.1.4.
+Das Paket enthält Studio, den lokalen Marketplace mit vier Themes und Fengari 0.1.4.
 Programmcode liegt unter `/usr/lib/dlua`, Ressourcen unter `/usr/share/dlua`,
 die Befehle unter `/usr/bin`. Die Installation legt keine Benutzerskripte oder
-Opt-ins an. Nocturne lässt sich anschließend im Marketplace installieren.
+Opt-ins an. Die Themes lassen sich anschließend im Marketplace installieren.
 
 Bei einer bisherigen Installation mit `install.sh` können Kopien unter
 `~/.local/bin/dlua*` und ein persönlicher Studio-Starter die Paketversion überlagern.
@@ -184,7 +186,16 @@ vorerst in ihrer bisherigen Sprache.
 ### Marketplace in Studio
 
 Oben in Studio zwischen **Editor** und **Marketplace** wechseln. Der lokal
-mitgelieferte Katalog enthält Nocturne v2.1 mit einer schematischen Vorschau.
+mitgelieferte Katalog enthält vier Themes mit schematischen Vorschauen:
+
+- **Nocturne v2.1:** Graphit, einstellbare Mint-Akzente und Server-Pins.
+- **Aurora:** Blau-violette Verläufe und großzügige Rundungen.
+- **Ember:** Warme Kupfertöne, kompakter Rahmen und klare Kanten.
+- **Paperlight:** Cremeweiße Flächen, dunkle Schrift und blaue Akzente.
+
+Die drei neuen Themes sind eigenständige Lua-Dateien und benötigen Nocturne nicht.
+Sie verändern nur das Design und enthalten keine Server-Pin-Funktion.
+
 **Installieren** legt die Datei im aktiven Skriptordner ab; **In Discord laden**
 führt sie aus. Bei aktivem Live Sync erfolgt das Laden bereits nach der Installation.
 **Im Editor öffnen** erlaubt eigene Anpassungen.
@@ -194,8 +205,12 @@ Abweichende lokale Versionen werden vor einem bestätigten Update unter
 Weitere Einträge lassen sich über die mitgelieferte marketplace.json ergänzen.
 
 Neue Downloads heißen **`Nocturnev2.1.lua`**. Vorhandene `discord_clean.lua`-Dateien
-bleiben unangetastet und unterstützen ebenfalls die Farbanpassung. Beim manuellen
-Umstieg nur eine der beiden Theme-Dateien laden bzw. für Auto-Initialize auswählen.
+bleiben unangetastet und unterstützen ebenfalls die Farbanpassung.
+Beim Laden eines mitgelieferten Themes entlädt dLua die anderen mitgelieferten
+Themes. Auto-Initialize erlaubt ebenfalls nur eines davon gleichzeitig; eigene
+Zusatzskripte bleiben ausgewählt. Live Sync lädt beim Start alle Skripte in
+Dateinamenreihenfolge: Bei mehreren Themes gilt das zuletzt geladene. Für einen
+festen Start-Look das gewünschte Theme über Auto-Initialize auswählen.
 
 Die Nocturne-Karte bietet unter **Akzentfarbe** fünf Presets und einen freien
 Farbwähler mit sofortiger Vorschau. **Farbe übernehmen** speichert die Wahl und

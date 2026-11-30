@@ -128,5 +128,14 @@
   "Einstellungen übernehmen": "設定を適用",
   "Einstellungen angewendet": "設定を適用しました",
   "Wird mit Anwenden sofort umgestellt.": "「適用」を押すとすぐに切り替わります。",
-  "Sprache sofort ändern. Discord-Anzeige gilt beim nächsten Discord-Start.": "言語はすぐに切り替わります。Discord の表示方式は次回起動時に適用されます。"
+  "Sprache sofort ändern. Discord-Anzeige gilt beim nächsten Discord-Start.": "言語はすぐに切り替わります。Discord の表示方式は次回起動時に適用されます。",
+  "Nordlicht für deinen Desktop.": "デスクトップにオーロラを。",
+  "Kühle Blautöne, sanfte violette Verläufe und großzügige Rundungen. Aurora gibt Kanälen, Chat und Eingabefeld einen ruhigen, leuchtenden Rahmen.": "涼しげな青、柔らかな紫のグラデーション、大きな角丸。Aurora はチャンネル、チャット、入力欄を落ち着いた光のフレームで包みます。",
+  "Blau-violette Verläufe · Runde Panels\nKlare Fokusrahmen · Flexible Fenstergrößen\nReines Design-Theme ohne Server-Pins": "青と紫のグラデーション · 角丸パネル\n明確なフォーカス枠 · 柔軟なウィンドウサイズ\nサーバーピン留め機能のない外観テーマ",
+  "Kupfer, Kohle und klare Kanten.": "銅色、チャコール、すっきりした輪郭。",
+  "Warme dunkle Flächen mit Kupferakzenten und kompaktem Rahmen. Ember setzt auf klare Trennlinien und dezente Schatten, ohne Nachrichtenhöhen zu verändern.": "温かみのある暗い背景に銅色のアクセントとコンパクトなフレーム。Ember はメッセージの高さを変えずに、明確な区切り線と控えめな影を加えます。",
+  "Warme Kupfertöne · Kompakter Rahmen\nKantige Menüs · Dezente Schatten\nReines Design-Theme ohne Server-Pins": "温かみのある銅色 · コンパクトなフレーム\n角張ったメニュー · 控えめな影\nサーバーピン留め機能のない外観テーマ",
+  "Helles Papier, dunkle Tinte.": "明るい紙に、濃いインク。",
+  "Cremeweiße Flächen, gut lesbare dunkle Schrift und blaue Akzente. Paperlight bringt ein helles Layout mit feinen Trennlinien und Serifentiteln in den Chat.": "クリーム色の背景、読みやすい濃色の文字、青のアクセント。Paperlight は細い区切り線とセリフ体の見出しでチャットを明るく整えます。",
+  "Helles Farbschema · Blaue Navigation\nSerifentitel · Ruhiges weißes Eingabefeld\nReines Design-Theme ohne Server-Pins": "明るい配色 · 青のナビゲーション\nセリフ体の見出し · 白い入力欄\nサーバーピン留め機能のない外観テーマ"
 }

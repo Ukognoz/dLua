@@ -17,6 +17,9 @@ mkdir -p "$config_dir/scripts" "$data_dir"
 market_data="$data_dir/marketplace"
 install -Dm644 "$here/marketplace.json" "$market_data/marketplace.json"
 install -Dm644 "$here/Nocturnev2.1.lua" "$market_data/Nocturnev2.1.lua"
+for theme in Aurora Ember Paperlight; do
+  install -Dm644 "$here/$theme.lua" "$market_data/$theme.lua"
+done
 for language in de en pl ja fr; do
   install -Dm644 "$here/locales/$language.json" "$data_dir/locales/$language.json"
 done

@@ -22,6 +22,7 @@ APP_DIR = Path(__file__).resolve().parent
 SYSTEM_DATA = APP_DIR.parent.parent / "share" / "dlua"
 UPDATE_STAMP = Path("/run/dlua/reinitialize")
 NOCTURNE_FILES = ("Nocturnev2.1.lua", "discord_clean.lua")
+BUNDLED_THEME_FILES = (*NOCTURNE_FILES, "Aurora.lua", "Ember.lua", "Paperlight.lua")
 
 
 def asset_path(filename: str) -> Path:
@@ -82,6 +83,8 @@ def set_auto_initialize(filename: str, enabled: bool) -> None:
     with settings_lock():
         data = read_settings()
         names = set(data["auto_initialize"])
+        if enabled and filename in BUNDLED_THEME_FILES:
+            names.difference_update(BUNDLED_THEME_FILES)
         names.add(filename) if enabled else names.discard(filename)
         data["auto_initialize"] = sorted(names)
         atomic_write(CONFIG / "settings.json", (json.dumps(data, indent=2) + "\n").encode())

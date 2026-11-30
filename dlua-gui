@@ -19,7 +19,7 @@ from typing import Callable
 
 from dlua_config import read_settings, set_auto_initialize, integration_enabled, set_integration
 from dlua_config import asset_path
-from dlua_config import set_preference, accent_palette, NOCTURNE_FILES
+from dlua_config import set_preference, accent_palette, NOCTURNE_FILES, normalize_accent
 from dlua_i18n import tr, LANGUAGES
 import dlua_i18n as i18n
 from dlua_config import set_preferences
@@ -57,6 +57,9 @@ def marketplace_catalog() -> tuple[Path, list[dict]]:
         for key in ("name", "subtitle", "version", "author", "category", "description", "features"):
             if not isinstance(item.get(key), str):
                 raise ValueError(f"Katalogfeld fehlt: {key}")
+        if "preview" in item:
+            for key in ("canvas", "sidebar", "chat", "raised", "accent", "text", "muted"):
+                normalize_accent(item["preview"][key])
     return catalog.parent, data["items"]
 
 
@@ -576,7 +579,7 @@ class StudioWindow(Adw.ApplicationWindow):
             subtitle = Gtk.Label(label=tr(item["subtitle"]), xalign=0)
             subtitle.add_css_class("market-lead")
             card.append(subtitle)
-            preview = self._theme_preview()
+            preview = self._theme_preview(item)
             card.append(preview)
             for text in (item["description"], item["features"]):
                 label = Gtk.Label(label=tr(text), xalign=0, wrap=True)
@@ -599,7 +602,7 @@ class StudioWindow(Adw.ApplicationWindow):
             for button in (install, run, edit):
                 actions.append(button)
             entry = dict(item=item, source=base / item["file"], target=SCRIPTS / item["file"],
-                         status=status, install=install, run=run, edit=edit, kicker=kicker)
+                         status=status, install=install, run=run, edit=edit, kicker=kicker, card=card)
             if item["id"] == "nocturne":
                 card.insert_child_after(self._accent_controls(entry, preview), preview)
             install.connect("clicked", lambda _, e=entry: self.on_market_install(e))
@@ -701,15 +704,14 @@ class StudioWindow(Adw.ApplicationWindow):
                 self.toast(tr("Farbe konnte nicht angewendet werden – siehe Aktivität"))
         self.run_command(["accent", color], None, finished)
 
-    @staticmethod
-    def _theme_preview() -> Gtk.Widget:
+    def _theme_preview(self, item) -> Gtk.Widget:
         """Native illustration, no personal Discord messages or remote assets."""
         preview = Gtk.Box(spacing=10)
         preview.add_css_class("theme-preview")
         nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         nav.add_css_class("preview-nav")
         nav.set_size_request(130, -1)
-        for index, text in enumerate(("NOCTURNE", "# allgemein", "# inspiration", "# projekte")):
+        for index, text in enumerate((item["name"].upper(), "# allgemein", "# inspiration", "# projekte")):
             label = Gtk.Label(label=tr(text), xalign=0)
             label.add_css_class("preview-selected" if index == 1 else "market-lead")
             nav.append(label)
@@ -726,6 +728,22 @@ class StudioWindow(Adw.ApplicationWindow):
         composer.add_css_class("preview-input")
         chat.append(composer)
         preview.append(chat)
+        if "preview" in item:
+            palette = item["preview"]
+            style = f"theme-preview-{id(preview)}"
+            preview.add_css_class(style)
+            provider = Gtk.CssProvider()
+            provider.load_from_string(
+                f".{style} {{background: {palette['canvas']};}}"
+                f".{style} .preview-nav {{background: {palette['sidebar']};}}"
+                f".{style} .preview-chat {{background: {palette['chat']}; color: {palette['text']};}}"
+                f".{style} .market-lead {{color: {palette['muted']};}}"
+                f".{style} .preview-selected {{color: {palette['accent']}; background: {palette['raised']};}}"
+                f".{style} .preview-input {{color: {palette['muted']}; background: {palette['raised']}; border-color: {palette['accent']};}}"
+                f".{style} .preview-line {{background: {palette['muted']};}}")
+            Gtk.StyleContext.add_provider_for_display(self.get_display(), provider,
+                                                      Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+            self.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_display(self.get_display(), provider))
         return preview
 
     def refresh_marketplace(self) -> None:

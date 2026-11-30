@@ -25,7 +25,7 @@ from pathlib import Path
 from dlua_config import read_settings, set_auto_initialize, set_integration, integration_enabled
 from dlua_config import asset_path, update_generation
 from dlua_config import customize_nocturne, set_preference
-from dlua_config import NOCTURNE_FILES
+from dlua_config import NOCTURNE_FILES, BUNDLED_THEME_FILES
 from dlua_config import discord_display_flags
 
 try:
@@ -176,6 +176,10 @@ async def run_file(cdp, path: Path, only_if_missing=False):
         code = customize_nocturne(code, read_settings().get("nocturne_accent"))
     try:
         expression = f"window.__dlua.run({json.dumps(name)}, {json.dumps(code)})"
+        if path.name in BUNDLED_THEME_FILES:
+            other_themes = [Path(filename).stem for filename in BUNDLED_THEME_FILES if filename != path.name]
+            expression = ("(() => { for (const name of " + json.dumps(other_themes)
+                          + ") window.__dlua.unload(name); return " + expression + "; })()")
         if only_if_missing:
             expression = f"window.__dlua.scripts[{json.dumps(name)}] ? 'already loaded' : ({expression})"
         await cdp.eval(expression)

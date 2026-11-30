@@ -128,5 +128,14 @@
   "Einstellungen übernehmen": "Apply settings",
   "Einstellungen angewendet": "Settings applied",
   "Wird mit Anwenden sofort umgestellt.": "Changes immediately when you click Apply.",
-  "Sprache sofort ändern. Discord-Anzeige gilt beim nächsten Discord-Start.": "Change language immediately. Discord display applies on its next start."
+  "Sprache sofort ändern. Discord-Anzeige gilt beim nächsten Discord-Start.": "Change language immediately. Discord display applies on its next start.",
+  "Nordlicht für deinen Desktop.": "Northern lights for your desktop.",
+  "Kühle Blautöne, sanfte violette Verläufe und großzügige Rundungen. Aurora gibt Kanälen, Chat und Eingabefeld einen ruhigen, leuchtenden Rahmen.": "Cool blues, soft violet gradients and generous curves. Aurora surrounds channels, chat and the composer with a calm, luminous frame.",
+  "Blau-violette Verläufe · Runde Panels\nKlare Fokusrahmen · Flexible Fenstergrößen\nReines Design-Theme ohne Server-Pins": "Blue-violet gradients · Rounded panels\nClear focus outlines · Flexible window sizes\nVisual theme without server pins",
+  "Kupfer, Kohle und klare Kanten.": "Copper, charcoal and clean edges.",
+  "Warme dunkle Flächen mit Kupferakzenten und kompaktem Rahmen. Ember setzt auf klare Trennlinien und dezente Schatten, ohne Nachrichtenhöhen zu verändern.": "Warm dark surfaces with copper accents and a compact frame. Ember uses clear dividers and subtle shadows without changing message heights.",
+  "Warme Kupfertöne · Kompakter Rahmen\nKantige Menüs · Dezente Schatten\nReines Design-Theme ohne Server-Pins": "Warm copper tones · Compact frame\nSquared menus · Subtle shadows\nVisual theme without server pins",
+  "Helles Papier, dunkle Tinte.": "Light paper, dark ink.",
+  "Cremeweiße Flächen, gut lesbare dunkle Schrift und blaue Akzente. Paperlight bringt ein helles Layout mit feinen Trennlinien und Serifentiteln in den Chat.": "Cream surfaces, readable dark text and blue accents. Paperlight brings a bright layout with fine dividers and serif headings to your chat.",
+  "Helles Farbschema · Blaue Navigation\nSerifentitel · Ruhiges weißes Eingabefeld\nReines Design-Theme ohne Server-Pins": "Light color scheme · Blue navigation\nSerif headings · Calm white composer\nVisual theme without server pins"
 }

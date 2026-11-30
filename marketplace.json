@@ -11,6 +11,66 @@
       "file": "Nocturnev2.1.lua",
       "description": "Graphitflächen, dezente Mint-Akzente und mehr Ruhe im Chat. Nocturne gestaltet Discord als zusammenhängende Oberfläche – von der Kanalliste bis zum Nachrichtenfeld.",
       "features": "Server per Rechtsklick anpinnen · Pins lokal gespeichert\nAbgesetzte Seitenleisten · Mint-Markierung für aktive Chats\nNachrichtenkarten & Menüs · Fokusrahmen im Editor\nAnpassbare Farben · Schmale Fenster · Reduzierte Animationen"
+    },
+    {
+      "id": "aurora",
+      "name": "Aurora",
+      "subtitle": "Nordlicht für deinen Desktop.",
+      "description": "Kühle Blautöne, sanfte violette Verläufe und großzügige Rundungen. Aurora gibt Kanälen, Chat und Eingabefeld einen ruhigen, leuchtenden Rahmen.",
+      "features": "Blau-violette Verläufe · Runde Panels\nKlare Fokusrahmen · Flexible Fenstergrößen\nReines Design-Theme ohne Server-Pins",
+      "version": "0.1.0",
+      "author": "dLua",
+      "category": "Theme",
+      "file": "Aurora.lua",
+      "preview": {
+        "canvas": "#0c1021",
+        "sidebar": "#11172c",
+        "chat": "#171e36",
+        "raised": "#202b47",
+        "accent": "#a9b8ff",
+        "text": "#e7edff",
+        "muted": "#b1bedb"
+      }
+    },
+    {
+      "id": "ember",
+      "name": "Ember",
+      "subtitle": "Kupfer, Kohle und klare Kanten.",
+      "description": "Warme dunkle Flächen mit Kupferakzenten und kompaktem Rahmen. Ember setzt auf klare Trennlinien und dezente Schatten, ohne Nachrichtenhöhen zu verändern.",
+      "features": "Warme Kupfertöne · Kompakter Rahmen\nKantige Menüs · Dezente Schatten\nReines Design-Theme ohne Server-Pins",
+      "version": "0.1.0",
+      "author": "dLua",
+      "category": "Theme",
+      "file": "Ember.lua",
+      "preview": {
+        "canvas": "#17120f",
+        "sidebar": "#211915",
+        "chat": "#2a201b",
+        "raised": "#352922",
+        "accent": "#f0b080",
+        "text": "#f8e9db",
+        "muted": "#c9b4a2"
+      }
+    },
+    {
+      "id": "paperlight",
+      "name": "Paperlight",
+      "subtitle": "Helles Papier, dunkle Tinte.",
+      "description": "Cremeweiße Flächen, gut lesbare dunkle Schrift und blaue Akzente. Paperlight bringt ein helles Layout mit feinen Trennlinien und Serifentiteln in den Chat.",
+      "features": "Helles Farbschema · Blaue Navigation\nSerifentitel · Ruhiges weißes Eingabefeld\nReines Design-Theme ohne Server-Pins",
+      "version": "0.1.0",
+      "author": "dLua",
+      "category": "Theme",
+      "file": "Paperlight.lua",
+      "preview": {
+        "canvas": "#e7e4df",
+        "sidebar": "#f1eee8",
+        "chat": "#faf8f4",
+        "raised": "#ffffff",
+        "accent": "#315d9f",
+        "text": "#263345",
+        "muted": "#536173"
+      }
     }
   ]
 }
