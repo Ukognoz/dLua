@@ -225,9 +225,12 @@ def running_discord_processes():
     return clients
 
 
-def stop_running_discord():
+def stop_running_discord(port=None):
     """Gracefully stop the user's existing main Discord process before restart."""
     processes = running_discord_processes()
+    if port is not None:
+        flag = f"--remote-debugging-port={port}"
+        processes = [(pid, args) for pid, args in processes if flag in args.split()]
     if not processes:
         return
     pids = [pid for pid, _args in processes]
@@ -309,7 +312,23 @@ def cmd_launch(command=None):
     start_auto_loader()
 
 
-async def cmd_auto_watch():
+def enable_discord_shutdown():
+    """Expose the dLua session to ordinary, case-sensitive `pkill discord`.
+
+    The loader is the session's signal endpoint. Only clients of the same user
+    using this loader's debug port are stopped; normal Discord stays untouched.
+    """
+    def shutdown(_signal, _frame):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        stop_running_discord(port=PORT)
+        raise SystemExit(0)
+    signal.signal(signal.SIGTERM, shutdown)
+    signal.signal(signal.SIGINT, shutdown)
+    Path("/proc/self/comm").write_text("discord", encoding="ascii")
+
+
+async def cmd_auto_watch(manage_client=False):
     """One background loader per config/port; never turn unselected scripts on."""
     CONFIG.mkdir(parents=True, exist_ok=True)
     with (CONFIG / f"auto-{PORT}.lock").open("a") as lock:
@@ -317,6 +336,8 @@ async def cmd_auto_watch():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return
+        if manage_client:
+            enable_discord_shutdown()
         deadline = time.monotonic() + 120
         last_error = None
         while time.monotonic() < deadline:
@@ -476,7 +497,7 @@ def main():
         if a.cmd == "launch":
             cmd_launch()
         elif a.cmd == "auto-watch":
-            asyncio.run(cmd_auto_watch())
+            asyncio.run(cmd_auto_watch(manage_client=True))
         elif a.cmd == "accent":
             asyncio.run(cmd_accent(a.color))
         elif a.cmd == "discord-launch":

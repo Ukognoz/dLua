@@ -6,7 +6,11 @@ Laden und Entladen deiner Skripte; Kate bleibt weiterhin vollständig unterstüt
 
 ## Installation (CachyOS)
 
-### Arch-Paket (0.2.0)
+### Arch-Paket (0.1.0 · Vorabstand)
+
+Bis zum ersten Release bleibt die Projektversion **0.1.0**. Vorabänderungen
+werden durch feste Git-Commits und Paketrevisionen (`pkgrel`) unterschieden.
+Neue Versionsnummern folgen erst mit Updates nach dem ersten Release.
 
 Das Paket heißt `dlua`. `PKGBUILD` und die daraus erzeugte `.SRCINFO` liegen im
 Repository. Das ist die Vorbereitung für das AUR; eine Veröffentlichung dort
@@ -68,6 +72,14 @@ Discord akzeptiert Debug-Flags nur beim ersten Start. Deshalb beendet dLua beim 
 **Discord mit dLua starten** oder **Live Sync starten** eine bereits laufende Discord-Hauptinstanz
 und startet sie anschließend mit dem Debug-Port neu. Deine normale Discord-Sitzung und Anmeldung
 bleiben erhalten, offene Discord-Fenster werden dabei jedoch geschlossen und neu geöffnet.
+
+**`pkill discord`** beendet auch Discord, wenn es über dLua gestartet wurde.
+Der dLua-Hintergrundlader registriert sich dafür unter dem Prozessnamen `discord`
+und leitet SIGTERM an die Discord-Hauptprozesse desselben Benutzers mit seinem
+Debug-Port weiter. Danach endet der Lader. Eine normale Discord-Instanz ohne diesen
+Port wird dabei nicht zusätzlich beendet. `pkill -9` umgeht die Signalbehandlung;
+verwende den normalen Befehl ohne `-9`. Bei bereits laufenden alten dLua-Ladern
+wird das Verhalten beim nächsten Start über dLua aktiv.
 
 ## dLua Studio
 
