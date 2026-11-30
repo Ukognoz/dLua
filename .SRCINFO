@@ -1,0 +1,29 @@
+pkgbase = dlua
+	pkgdesc = Lua scripting workspace and opt-in theme loader for Discord
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/Ukognoz/dLua
+	arch = any
+	license = AGPL-3.0-only
+	license = MIT
+	license = BSD-3-Clause
+	depends = python>=3.10
+	depends = python-websockets
+	depends = python-gobject
+	depends = gtk4>=4.12
+	depends = libadwaita>=1.4
+	depends = desktop-file-utils
+	depends = procps-ng
+	depends = coreutils
+	optdepends = discord: Discord client
+	optdepends = vesktop: alternative Discord client
+	optdepends = legcord: alternative Discord client
+	optdepends = flatpak: launch a Flatpak Discord client
+	conflicts = dlua-git
+	options = !strip
+	source = dlua-0.1.0.tar.gz::https://github.com/Ukognoz/dLua/archive/refs/tags/v0.1.0.tar.gz
+	source = https://registry.npmjs.org/fengari-web/-/fengari-web-0.1.4.tgz
+	sha256sums = 722bc28cf889cff5f211473bc5f3518889f37034998e30e96f4858cb537357e1
+	sha256sums = ad9dc3038acf2e2ca0d25ceebcb1607aea4e21892b7bf2b529cf54426f205fdb
+
+pkgname = dlua
