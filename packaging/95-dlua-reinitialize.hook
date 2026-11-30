@@ -1,0 +1,21 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = dlua
+Target = dlua-git
+Target = discord
+Target = discord-canary
+Target = discord-ptb
+Target = vesktop
+Target = vesktop-bin
+Target = vesktop-git
+Target = legcord
+Target = legcord-bin
+Target = legcord-git
+
+[Action]
+Description = Requesting dLua script reinitialization after client updates...
+When = PostTransaction
+Depends = coreutils
+Exec = /usr/lib/dlua/dlua-update-hook

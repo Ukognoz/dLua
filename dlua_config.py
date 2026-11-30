@@ -17,6 +17,24 @@ CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "dlu
 DATA_HOME = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
 DATA = DATA_HOME / "dlua"
 SCRIPTS = CONFIG / "scripts"
+APP_DIR = Path(__file__).resolve().parent
+SYSTEM_DATA = APP_DIR.parent.parent / "share" / "dlua"
+UPDATE_STAMP = Path("/run/dlua/reinitialize")
+
+
+def asset_path(filename: str) -> Path:
+    """Checkout, system package, then legacy per-user installation."""
+    candidates = (APP_DIR / filename, SYSTEM_DATA / filename,
+                  DATA / filename, DATA / "marketplace" / filename)
+    return next((path for path in candidates if path.is_file()), candidates[1])
+
+
+def update_generation() -> int:
+    """The package hook only touches a marker; user processes perform all injection."""
+    try:
+        return UPDATE_STAMP.stat().st_mtime_ns
+    except OSError:
+        return 0
 
 
 def atomic_write(path: Path, content: bytes, mode: int = 0o600) -> None:

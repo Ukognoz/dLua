@@ -6,6 +6,50 @@ Laden und Entladen deiner Skripte; Kate bleibt weiterhin vollständig unterstüt
 
 ## Installation (CachyOS)
 
+### Arch-Paket (0.1.0)
+
+Das Paket heißt `dlua`. `PKGBUILD` und die daraus erzeugte `.SRCINFO` liegen im
+Repository. Das ist die Vorbereitung für das AUR; eine Veröffentlichung dort
+erfolgt separat. Im ausgecheckten Repository:
+
+```bash
+makepkg -si
+```
+
+Das Paket enthält Studio, den lokalen Marketplace mit Nocturne und Fengari 0.1.4.
+Programmcode liegt unter `/usr/lib/dlua`, Ressourcen unter `/usr/share/dlua`,
+die Befehle unter `/usr/bin`. Die Installation legt keine Benutzerskripte oder
+Opt-ins an. Nocturne lässt sich anschließend im Marketplace installieren.
+
+Bei einer bisherigen Installation mit `install.sh` können Kopien unter
+`~/.local/bin/dlua*` und ein persönlicher Studio-Starter die Paketversion überlagern.
+Vor dem Umstieg eine aktive Discord-Startintegration in der alten Version
+ausschalten. Nach der Paketinstallation lassen sich die alten Programmdateien
+und `~/.local/share/applications/dlua-studio.desktop` entfernen; anschließend
+bei Bedarf in `/usr/bin/dlua gui` die Startintegration erneut einschalten.
+Eigene Skripte und Einstellungen unter `~/.config/dlua` bleiben erhalten.
+
+### Pacman-Update-Hook
+
+`95-dlua-reinitialize.hook` wird unter `/usr/share/libalpm/hooks/` installiert.
+Nach einer erfolgreichen Installation oder Aktualisierung von dLua, Discord,
+Vesktop oder Legcord markiert er `/run/dlua/reinitialize`. Das gilt auch für
+entsprechende Updates während `pacman -Syu`.
+
+Der laufende dLua-Hintergrundlader erkennt die Markierung und initialisiert nur
+die für **Auto-Initialize** ausgewählten Skripte erneut. Ein laufender **Live Sync**
+lädt wie gewohnt alle Benutzerskripte neu. Ist kein Lader aktiv, erfolgt die
+Initialisierung beim nächsten dLua-Discord-Start. Der Hook aktiviert keine
+Opt-ins, startet kein Discord und führt keine Benutzerskripte als root aus.
+Neue Python-Programmversionen werden beim nächsten dLua-Start verwendet.
+Flatpak-Updates lösen keinen Pacman-Hook aus.
+
+`pacman -Syu` aktualisiert Pakete aus konfigurierten Paketquellen; ein aus dem
+AUR gebautes `dlua` wird über einen erneuten Paketbau bzw. einen AUR-Helper
+aktualisiert. Der Hook selbst lädt keine Updates aus dem Internet herunter.
+
+### Lokale Installation ohne Paket
+
 ```bash
 cd dlua
 chmod +x install.sh dlua

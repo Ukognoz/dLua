@@ -23,6 +23,7 @@ import urllib.request
 from pathlib import Path
 
 from dlua_config import read_settings, set_auto_initialize, set_integration, integration_enabled
+from dlua_config import asset_path, update_generation
 
 try:
     import websockets
@@ -34,7 +35,7 @@ PORT = int(os.environ.get("DLUA_PORT", "9222"))
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "dlua"
 DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "dlua"
 SCRIPTS = CONFIG / "scripts"
-FENGARI = DATA / "fengari-web.js"
+FENGARI = asset_path("fengari-web.js")
 
 # --------------------------------------------------------------------------
 # JS-Loader, der im Discord-Renderer läuft
@@ -139,7 +140,7 @@ async def ensure_runtime(cdp):
     if await cdp.eval("!!(window.__dlua && window.fengari)"):
         return
     if not FENGARI.exists():
-        raise SystemExit("fengari-web.js fehlt – bitte ./install.sh ausführen.")
+        raise SystemExit("fengari-web.js fehlt – dLua-Paket neu installieren oder ./install.sh ausführen.")
     await cdp.eval(FENGARI.read_text(encoding="utf-8"))
     await cdp.eval(BOOTSTRAP_JS)
     print("[dlua] Lua-Runtime injiziert", flush=True)
@@ -318,6 +319,7 @@ async def cmd_auto_watch():
             try:
                 async with session() as cdp:
                     seen, instance = set(), None
+                    generation = update_generation()
                     while True:
                         await ensure_runtime(cdp)
                         current = await cdp.eval("window.__dlua.instance")
@@ -331,12 +333,18 @@ async def cmd_auto_watch():
                                 print(f"[dlua] Auto-Initialize pausiert: {error}", flush=True)
                                 last_error = str(error)
                             selected = set()
+                        latest_generation = update_generation()
+                        package_updated = latest_generation != generation
+                        if package_updated:
+                            seen.clear()
+                            print("[dlua] Paket-Update erkannt – initialisiere ausgewählte Skripte erneut", flush=True)
                         seen.intersection_update(selected)
                         for name in sorted(selected - seen):
                             path = SCRIPTS / name
                             if path.is_file():
-                                await run_file(cdp, path, only_if_missing=True)
+                                await run_file(cdp, path, only_if_missing=not package_updated)
                                 seen.add(name)
+                        generation = latest_generation
                         deadline = time.monotonic() + 30
                         await asyncio.sleep(1)
             except (OSError, asyncio.TimeoutError, WebSocketException, RuntimeError):
@@ -384,10 +392,16 @@ async def cmd_watch():
             async with session() as cdp:
                 print("[dlua] mit Discord verbunden", flush=True)
                 seen.clear()
+                generation = update_generation()
                 while True:
                     await ensure_runtime(cdp)  # nach Discord-Reload erneut injizieren
                     if not await cdp.eval("Object.keys(window.__dlua.scripts).length") and seen:
                         seen.clear()
+                    latest_generation = update_generation()
+                    if latest_generation != generation:
+                        seen.clear()
+                        generation = latest_generation
+                        print("[dlua] Paket-Update erkannt – Live Sync initialisiert Skripte erneut", flush=True)
                     files = {f: f.stat().st_mtime for f in SCRIPTS.glob("*.lua")}
                     for f, m in sorted(files.items()):
                         if seen.get(f) != m:

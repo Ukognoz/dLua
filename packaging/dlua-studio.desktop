@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=dLua Studio
+GenericName=Discord Lua Studio
+Comment=Write and manage Lua scripts for Discord
+Comment[de]=Lua-Skripte für Discord schreiben und verwalten
+Exec=dlua gui
+Icon=applications-development
+Terminal=false
+Type=Application
+Categories=Development;
+Keywords=Discord;Lua;Scripting;Theme;
+StartupNotify=true

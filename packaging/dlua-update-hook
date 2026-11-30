@@ -1,0 +1,5 @@
+#!/bin/sh
+# Pacman runs this as root. Signal only; Lua runs in the existing user's loader.
+set -eu
+/usr/bin/install -d -m 0755 /run/dlua
+/usr/bin/touch /run/dlua/reinitialize

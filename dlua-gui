@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Callable
 
 from dlua_config import read_settings, set_auto_initialize, integration_enabled, set_integration
+from dlua_config import asset_path
 
 try:
     import gi
@@ -41,8 +42,7 @@ DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "dl
 
 def marketplace_catalog() -> tuple[Path, list[dict]]:
     """Load bundled entries; source checkout and installed app use the same catalog."""
-    source = Path(__file__).resolve().with_name("marketplace.json")
-    catalog = source if source.is_file() else DATA / "marketplace" / "marketplace.json"
+    catalog = asset_path("marketplace.json")
     data = json.loads(catalog.read_text(encoding="utf-8"))
     if data.get("version") != 1 or not isinstance(data.get("items"), list):
         raise ValueError("Unbekanntes Katalogformat")
