@@ -8,6 +8,30 @@ Bitte lies vor der Nutzung den [Hinweis zum Kontorisiko](disclaimer.md).
 
 ## Installation (CachyOS)
 
+### Installer herunterladen und ausführen
+
+Die eigenständige [install-dlua.sh](https://github.com/Ukognoz/dLua/releases/download/v0.1.0-5/install-dlua.sh)
+richtet das Arch-Paket einschließlich seiner Abhängigkeiten ein:
+
+```bash
+bash install-dlua.sh
+```
+
+Den Befehl im Download-Ordner als normaler Benutzer ausführen, nicht mit `sudo`.
+Der Installer installiert `git` und `base-devel`, klont den veröffentlichten
+Git-Stand und führt `makepkg -si` aus. Pacman fragt bei Bedarf nach dem Passwort
+und bestätigt die Paketinstallation. Studio, Marketplace, Sprachdateien,
+Anwendungsmenü-Eintrag und Update-Hook werden dabei eingerichtet.
+Discord selbst muss bereits installiert sein; die Startintegration bleibt opt-in.
+Eigene Skripte und Einstellungen bleiben erhalten. Bei einer älteren Installation
+über `install.sh` die Umstiegshinweise weiter unten beachten und zunächst
+`/usr/bin/dlua gui` starten.
+
+Der Installer ist an Version 0.1.0, Paketrevision 5 gebunden. Für spätere Updates
+den Installer der neuen Veröffentlichung herunterladen. Bei einem Fehler bleiben
+die Build-Dateien unter `~/.cache/dlua-installer/` bzw. `$XDG_CACHE_HOME/dlua-installer/`
+zur Diagnose erhalten; nach erfolgreicher Installation werden sie entfernt.
+
 ### Arch-Paket (0.1.0 · Vorabstand)
 
 Bis zum ersten Release bleibt die Projektversion **0.1.0**. Vorabänderungen
