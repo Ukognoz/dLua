@@ -1,7 +1,7 @@
 pkgbase = dlua
 	pkgdesc = Lua scripting workspace and opt-in theme loader for Discord
 	pkgver = 0.1.0
-	pkgrel = 2
+	pkgrel = 3
 	url = https://github.com/Ukognoz/dLua
 	arch = any
 	license = AGPL-3.0-only
@@ -19,11 +19,12 @@ pkgbase = dlua
 	optdepends = vesktop: alternative Discord client
 	optdepends = legcord: alternative Discord client
 	optdepends = flatpak: launch a Flatpak Discord client
+	optdepends = xorg-xwayland: run X11 clients in a Wayland session
 	conflicts = dlua-git
 	options = !strip
-	source = dlua-00ec9feacc0a30268cf9c9a6df88f19cf6ceabd3.tar.gz::https://github.com/Ukognoz/dLua/archive/00ec9feacc0a30268cf9c9a6df88f19cf6ceabd3.tar.gz
+	source = dlua-026c7d66895f6bedd1abef8359e04de56d1087e1.tar.gz::https://github.com/Ukognoz/dLua/archive/026c7d66895f6bedd1abef8359e04de56d1087e1.tar.gz
 	source = https://registry.npmjs.org/fengari-web/-/fengari-web-0.1.4.tgz
-	sha256sums = 757de46b0c103682f5f47fdb1c28b1a2f591ed5e23d49f1393812fda34a0dd9a
+	sha256sums = 643cef6bcfea8568ed609299eabdba7ea55914079b65332e4d2c0e80008d4692
 	sha256sums = ad9dc3038acf2e2ca0d25ceebcb1607aea4e21892b7bf2b529cf54426f205fdb
 
 pkgname = dlua

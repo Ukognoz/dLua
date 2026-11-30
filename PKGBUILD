@@ -1,7 +1,7 @@
 # Maintainer: Ukognoz
 pkgname=dlua
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Lua scripting workspace and opt-in theme loader for Discord'
 arch=('any')
 url='https://github.com/Ukognoz/dLua'
@@ -11,14 +11,15 @@ depends=('python>=3.10' 'python-websockets' 'python-gobject' 'gtk4>=4.12' 'libad
 optdepends=('discord: Discord client'
             'vesktop: alternative Discord client'
             'legcord: alternative Discord client'
-            'flatpak: launch a Flatpak Discord client')
+            'flatpak: launch a Flatpak Discord client'
+            'xorg-xwayland: run X11 clients in a Wayland session')
 conflicts=('dlua-git')
 options=('!strip')
 _fengari_ver=0.1.4
-_commit=00ec9feacc0a30268cf9c9a6df88f19cf6ceabd3
+_commit=026c7d66895f6bedd1abef8359e04de56d1087e1
 source=("${pkgname}-${_commit}.tar.gz::${url}/archive/${_commit}.tar.gz"
         "https://registry.npmjs.org/fengari-web/-/fengari-web-${_fengari_ver}.tgz")
-sha256sums=('757de46b0c103682f5f47fdb1c28b1a2f591ed5e23d49f1393812fda34a0dd9a'
+sha256sums=('643cef6bcfea8568ed609299eabdba7ea55914079b65332e4d2c0e80008d4692'
             'ad9dc3038acf2e2ca0d25ceebcb1607aea4e21892b7bf2b529cf54426f205fdb')
 
 check() {
