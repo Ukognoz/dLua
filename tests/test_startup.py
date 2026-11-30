@@ -274,7 +274,8 @@ class IsolatedTest(unittest.TestCase):
                     for process in processes:
                         if process.poll() is None:
                             process.terminate()
-                        process.wait(timeout=3)
+                        # Let the mock CDP server answer the worker's graceful close.
+                        await asyncio.to_thread(process.wait, timeout=12)
                     if thread:
                         endpoint.shutdown()
                         thread.join(timeout=3)
